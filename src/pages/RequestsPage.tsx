@@ -72,7 +72,7 @@ export function RequestsPage() {
         ))}
       </div>
 
-      <div className="seg flex-wrap" role="group" aria-label="Filter kategori">
+      <div className="seg" role="group" aria-label="Filter kategori">
         {(['all', ...(Object.keys(requestTypeLabel) as RequestType[])] as const).map((t) => (
           <button key={t} type="button" aria-pressed={typeFilter === t} onClick={() => setTypeFilter(t)} className="seg-item">
             {t === 'all' ? 'Semua kategori' : requestTypeLabel[t]}
