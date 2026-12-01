@@ -122,4 +122,16 @@ describe('kategori layanan', () => {
     updateService(s.id, 'Pindah Uji', 15000, undefined, '')
     expect(getState().services.find((x) => x.id === s.id)?.category).toBeUndefined()
   })
+
+  it('tambah cepat layanan mencatat audit dan notifikasi owner bila diminta', () => {
+    const auditBefore = getState().audit.length
+    const notifBefore = getState().notifications.length
+    const s = addService('Koper Cepat Uji', 'pcs', 45000, 'Tas', undefined, { quickAdd: true, notifyOwner: true })
+    expect(getState().services.some((x) => x.id === s.id)).toBe(true)
+    expect(getState().audit.length).toBe(auditBefore + 1)
+    expect(getState().audit[0]?.action).toBe('Tambah cepat layanan')
+    expect(getState().notifications.length).toBe(notifBefore + 1)
+    expect(getState().notifications[0]?.audience).toBe('owner')
+    expect(getState().notifications[0]?.title).toContain('Koper Cepat Uji')
+  })
 })

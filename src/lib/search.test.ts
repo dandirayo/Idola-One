@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { catalogServices } from '@/data/seed-services'
-import { keywords, matches, normalize } from './search'
+import { findSimilarServices, keywords, matches, normalize } from './search'
 
 const findServices = (q: string) => catalogServices.filter((s) => matches(q, [s.name, s.category, s.unit])).map((s) => s.name)
 
@@ -46,5 +46,37 @@ describe('cari pelanggan lewat nomor', () => {
   it('nama dan nomor bisa digabung', () => {
     expect(matches('sinta 0812', ['Bu Sinta'], [phone])).toBe(true)
     expect(matches('budi 0812', ['Bu Sinta'], [phone])).toBe(false)
+  })
+})
+
+describe('deteksi layanan mirip (maksudmu ini?)', () => {
+  it('mendeteksi nama persis sama meski beda huruf besar atau spasi', () => {
+    const res = findSimilarServices('  jas cuci   setrika ', catalogServices)
+    expect(res[0]?.service.name).toBe('Jas Cuci Setrika')
+    expect(res[0]?.exact).toBe(true)
+  })
+
+  it('mendeteksi nama yang digabung tanpa spasi seperti bedcover besar', () => {
+    const res = findSimilarServices('Bedcover Besar', catalogServices)
+    expect(res[0]?.service.name).toBe('Bed Cover Besar')
+    expect(res[0]?.exact).toBe(true)
+  })
+
+  it('mendeteksi urutan kata berbeda dan sinonim', () => {
+    const res = findSimilarServices('setrika jas', catalogServices)
+    const names = res.map((r) => r.service.name)
+    expect(names).toContain('Jas Setrika Saja')
+    expect(names).toContain('Jas Cuci Setrika')
+    expect(res.every((r) => !r.exact)).toBe(true)
+  })
+
+  it('mendeteksi salah ketik ringan (typo)', () => {
+    const res = findSimilarServices('sepatuu', catalogServices)
+    expect(res.some((r) => r.service.name.startsWith('Sepatu'))).toBe(true)
+  })
+
+  it('mengembalikan kosong untuk layanan yang benar-benar baru atau terlalu pendek', () => {
+    expect(findSimilarServices('a', catalogServices)).toEqual([])
+    expect(findSimilarServices('Koper Rimowa Jumbo', catalogServices)).toEqual([])
   })
 })

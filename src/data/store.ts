@@ -808,11 +808,47 @@ function validateService(name: string, price: number) {
   return { name: clean, price }
 }
 
-export function addService(name: string, unit: Unit, price: number, category?: string, details?: ServiceDetails): Service {
+export interface AddServiceOptions {
+  quickAdd?: boolean
+  notifyOwner?: boolean
+}
+
+export function addService(
+  name: string,
+  unit: Unit,
+  price: number,
+  category?: string,
+  details?: ServiceDetails,
+  options?: AddServiceOptions,
+): Service {
   const valid = validateService(name, price)
   const cat = category?.trim()
   const service: Service = { id: uid('s'), ...valid, unit, active: true, ...(cat ? { category: cat } : {}), ...cleanServiceDetails(details) }
-  emit({ ...state, services: [...state.services, service] })
+  const audit = options?.quickAdd
+    ? [
+        makeAudit(
+          'Layanan',
+          service.id,
+          service.name,
+          'Tambah cepat layanan',
+          '-',
+          `${service.name} · ${formatRupiah(service.price)}/${service.unit}`,
+        ),
+        ...state.audit,
+      ]
+    : state.audit
+  const notifications = options?.notifyOwner
+    ? [
+        makeNotification({
+          title: `Layanan baru: ${service.name}`,
+          body: `${actorName} menambahkan ${service.name} (${formatRupiah(service.price)}/${service.unit}) dari Pesanan Baru`,
+          link: '/services',
+          audience: 'owner',
+        }),
+        ...state.notifications,
+      ]
+    : state.notifications
+  emit({ ...state, services: [...state.services, service], audit, notifications })
   return service
 }
 

@@ -1,4 +1,4 @@
-import { Search, X } from 'lucide-react'
+import { Plus, Search, X } from 'lucide-react'
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { matches } from '@/lib/search'
 
@@ -25,6 +25,8 @@ export function SearchSelect({
   value,
   onChange,
   limit = 30,
+  onQuickAdd,
+  quickAddLabel,
 }: {
   label: string
   placeholder: string
@@ -32,6 +34,9 @@ export function SearchSelect({
   value: string
   onChange: (id: string) => void
   limit?: number
+  /** Opsional: tombol tambah cepat saat pengguna mengetik sesuatu yang belum ada di daftar. */
+  onQuickAdd?: (query: string) => void
+  quickAddLabel?: (query: string) => string
 }) {
   const id = useId()
   const listId = `${id}-list`
@@ -133,7 +138,12 @@ export function SearchSelect({
           aria-label={label}
           className="scroll-thin z-30 mt-1 overflow-auto rounded-xl border border-line bg-surface py-1 shadow-card max-sm:mt-3 max-sm:flex-1 sm:absolute sm:inset-x-0 sm:max-h-80"
         >
-          {results.length === 0 && <li className="px-4 py-3 text-sm text-muted">Tidak ada yang cocok.</li>}
+          {results.length === 0 && !onQuickAdd && (
+            <li className="px-4 py-3 text-sm text-muted">Tidak ada yang cocok.</li>
+          )}
+          {results.length === 0 && onQuickAdd && (
+            <li className="px-4 py-2 text-sm text-muted">Tidak ada yang cocok.</li>
+          )}
           {results.map((o, i) => {
             const header = o.group && o.group !== lastGroup ? o.group : null
             lastGroup = o.group
@@ -160,6 +170,26 @@ export function SearchSelect({
               </li>
             )
           })}
+          {onQuickAdd && query.trim().length > 0 && (
+            <li role="presentation" className="border-t border-line px-2 pt-1">
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  const q = query.trim()
+                  setOpen(false)
+                  setQuery('')
+                  onQuickAdd(q)
+                }}
+                className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-semibold text-ink hover:bg-lime-soft"
+              >
+                <Plus className="size-4 shrink-0" aria-hidden />
+                <span className="truncate">
+                  {quickAddLabel ? quickAddLabel(query.trim()) : `Tambah "${query.trim()}"`}
+                </span>
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </div>

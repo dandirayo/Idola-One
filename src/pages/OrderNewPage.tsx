@@ -1,13 +1,25 @@
 import { pushNewCustomer } from '@/lib/google-contacts'
 import { SearchSelect, type SearchOption } from '@/components/SearchSelect'
-import { Trash2, UserPlus } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { Info, Plus, Trash2, UserPlus } from 'lucide-react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Card, inputClass, primaryButton, SectionTitle } from '@/components/ui'
-import { addCustomer, createOrder, useStore, type OrderItem } from '@/data/store'
+import { addCustomer, addService, allServiceCategories, createOrder, useStore, type OrderItem } from '@/data/store'
+import { useAuth } from '@/lib/auth'
 import { formatQty, formatRupiah } from '@/lib/format'
-import { lineAmount, MIN_KG, orderTotal, paymentMethodLabel, subtotal, type PaymentMethod, isDecimalUnit } from '@/lib/orders'
+import {
+  isDecimalUnit,
+  lineAmount,
+  MIN_KG,
+  orderTotal,
+  paymentMethodLabel,
+  subtotal,
+  unitLabel,
+  type PaymentMethod,
+  type Unit,
+} from '@/lib/orders'
 import { INCENTIVE_OPTIONS } from '@/lib/payroll'
+import { findSimilarServices } from '@/lib/search'
 
 type PayChoice = 'none' | 'half' | 'full'
 
@@ -24,17 +36,27 @@ function readAutoPrint(): boolean {
 
 export function OrderNewPage() {
   const navigate = useNavigate()
+  const { session } = useAuth()
   const allServices = useStore((s) => s.services)
+  const extraCategories = useStore((s) => s.serviceCategories)
   const allCustomers = useStore((s) => s.customers)
   const services = allServices.filter((s) => s.active)
   const customers = allCustomers.filter((c) => c.active)
   const employees = useStore((s) => s.employees).filter((e) => e.active)
+  const qtyInputRef = useRef<HTMLInputElement>(null)
 
   const [customerId, setCustomerId] = useState('')
   const [adding, setAdding] = useState(false)
   const [newName, setNewName] = useState('')
   const [newPhone, setNewPhone] = useState('')
   const [serviceId, setServiceId] = useState(services[0]?.id ?? '')
+  const [addingService, setAddingService] = useState(false)
+  const [newSvcName, setNewSvcName] = useState('')
+  const [newSvcUnit, setNewSvcUnit] = useState<Unit>('pcs')
+  const [newSvcPrice, setNewSvcPrice] = useState('')
+  const [newSvcQty, setNewSvcQty] = useState('1')
+  const [newSvcCategory, setNewSvcCategory] = useState('')
+  const [svcError, setSvcError] = useState<string | null>(null)
   const [qty, setQty] = useState('')
   const [incentive, setIncentive] = useState('0')
   const [incentiveTo, setIncentiveTo] = useState('')
@@ -55,6 +77,15 @@ export function OrderNewPage() {
   }
 
   const selected = services.find((s) => s.id === serviceId)
+  const serviceCategories = useMemo(
+    () => allServiceCategories({ services: allServices, serviceCategories: extraCategories }),
+    [allServices, extraCategories],
+  )
+  const similarServices = useMemo(
+    () => (addingService ? findSimilarServices(newSvcName, allServices, 4) : []),
+    [addingService, newSvcName, allServices],
+  )
+  const exactActiveDup = similarServices.find((m) => m.exact && m.service.active && m.service.unit === newSvcUnit)
   const serviceOptions: SearchOption[] = services.map((s) => ({
     id: s.id,
     label: s.name,
@@ -101,6 +132,68 @@ export function OrderNewPage() {
     ])
     setQty('')
     setIncentive('0')
+  }
+
+  function openQuickAddService(prefillName = '') {
+    setSvcError(null)
+    setNewSvcName(prefillName)
+    setNewSvcUnit('pcs')
+    setNewSvcPrice('')
+    setNewSvcQty('1')
+    setNewSvcCategory('')
+    setAddingService(true)
+  }
+
+  function closeQuickAddService() {
+    setAddingService(false)
+    setSvcError(null)
+    setNewSvcName('')
+    setNewSvcPrice('')
+    setNewSvcQty('1')
+    setNewSvcCategory('')
+  }
+
+  function useExistingService(id: string) {
+    setServiceId(id)
+    closeQuickAddService()
+    requestAnimationFrame(() => qtyInputRef.current?.focus())
+  }
+
+  function saveQuickService() {
+    setSvcError(null)
+    if (exactActiveDup) {
+      return setSvcError('Layanan ini sudah ada di katalog. Klik "Pakai ini" di atas.')
+    }
+    const price = Number(newSvcPrice.replace(/\./g, '').trim())
+    const qtyValue = Number(newSvcQty.replace(',', '.').trim())
+    if (!Number.isFinite(qtyValue) || qtyValue <= 0) {
+      return setSvcError('Isi berat atau jumlah lebih dari nol.')
+    }
+    const decimal = isDecimalUnit(newSvcUnit)
+    const step = decimal ? 0.1 : 1
+    if (Math.abs(qtyValue / step - Math.round(qtyValue / step)) > 1e-9) {
+      return setSvcError(decimal ? `Jumlah per 0,1 ${newSvcUnit}.` : 'Jumlah harus bilangan bulat.')
+    }
+    try {
+      const created = addService(newSvcName, newSvcUnit, price, newSvcCategory, undefined, {
+        quickAdd: true,
+        notifyOwner: session?.role !== 'owner',
+      })
+      setServiceId(created.id)
+      setItems((prev) => [
+        ...prev,
+        {
+          serviceId: created.id,
+          name: created.name,
+          unit: created.unit,
+          qty: qtyValue,
+          price: created.price,
+        },
+      ])
+      closeQuickAddService()
+    } catch (e) {
+      setSvcError(e instanceof Error ? e.message : 'Gagal menyimpan layanan.')
+    }
   }
 
   function saveCustomer() {
@@ -194,19 +287,204 @@ export function OrderNewPage() {
           <Card>
             <SectionTitle>Layanan</SectionTitle>
             <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-              <div className="col-span-full">
-                <SearchSelect
-                  label="Layanan"
-                  placeholder="Cari layanan, misal: jas setrika"
-                  options={serviceOptions}
-                  value={serviceId}
-                  onChange={setServiceId}
-                  limit={60}
-                />
+              <div className="col-span-full flex gap-2">
+                <div className="min-w-0 flex-1">
+                  <SearchSelect
+                    label="Layanan"
+                    placeholder="Cari layanan, misal: jas setrika"
+                    options={serviceOptions}
+                    value={serviceId}
+                    onChange={setServiceId}
+                    limit={60}
+                    onQuickAdd={(q) => openQuickAddService(q)}
+                    quickAddLabel={(q) => `Tambah layanan "${q}"`}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => (addingService ? closeQuickAddService() : openQuickAddService())}
+                  aria-expanded={addingService}
+                  aria-label="Tambah layanan baru"
+                  title="Tambah cepat layanan"
+                  className="grid size-11 shrink-0 place-items-center rounded-full bg-lime"
+                >
+                  <Plus className="size-4" aria-hidden />
+                </button>
               </div>
+              {addingService && (
+                <div className="col-span-full space-y-3 rounded-2xl bg-canvas p-3.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-bold">Tambah Cepat Layanan</p>
+                      <p className="text-xs text-muted">
+                        Tersimpan ke katalog &amp; langsung masuk ke pesanan ini.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={closeQuickAddService}
+                      className="text-xs font-semibold text-muted hover:text-ink"
+                    >
+                      Tutup
+                    </button>
+                  </div>
+
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <label className="block text-xs font-semibold sm:col-span-2">
+                      Nama layanan
+                      <input
+                        autoFocus
+                        aria-label="Nama layanan baru"
+                        placeholder="Misal: Koper Besar, Bantal Guling"
+                        value={newSvcName}
+                        onChange={(e) => {
+                          setNewSvcName(e.target.value)
+                          setSvcError(null)
+                        }}
+                        className={`${inputClass} mt-1 bg-surface`}
+                      />
+                    </label>
+
+                    {similarServices.length > 0 && (
+                      <div
+                        role="status"
+                        className="space-y-2 rounded-xl bg-cream p-3 sm:col-span-2"
+                      >
+                        <p className="flex items-center gap-1.5 text-xs font-bold text-ink">
+                          <Info className="size-4 shrink-0" aria-hidden />
+                          <span>
+                            {exactActiveDup
+                              ? 'Layanan ini sudah ada di katalog. Maksudmu ini?'
+                              : 'Layanan mirip sudah ada. Maksudmu ini?'}
+                          </span>
+                        </p>
+                        <ul className="divide-y divide-line/60">
+                          {similarServices.map(({ service: s, exact }) => (
+                            <li
+                              key={s.id}
+                              className="flex flex-wrap items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-semibold">
+                                  {s.name}
+                                  {exact && (
+                                    <span className="ml-1.5 text-xs font-normal text-muted">(sama persis)</span>
+                                  )}
+                                </p>
+                                <p className="text-xs text-muted">
+                                  {formatRupiah(s.price)}/{s.unit}
+                                  {s.category ? ` · ${s.category}` : ''}
+                                </p>
+                              </div>
+                              {s.active ? (
+                                <button
+                                  type="button"
+                                  onClick={() => useExistingService(s.id)}
+                                  className="btn btn-secondary btn-sm shrink-0"
+                                >
+                                  Pakai ini
+                                </button>
+                              ) : (
+                                <span className="chip bg-peach shrink-0">Nonaktif</span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    <label className="block text-xs font-semibold">
+                      Satuan
+                      <select
+                        aria-label="Satuan layanan baru"
+                        value={newSvcUnit}
+                        onChange={(e) => setNewSvcUnit(e.target.value as Unit)}
+                        className={`${inputClass} mt-1 bg-surface`}
+                      >
+                        {(Object.keys(unitLabel) as Unit[]).map((u) => (
+                          <option key={u} value={u}>
+                            {unitLabel[u]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="block text-xs font-semibold">
+                      Harga sendiri (Rp)
+                      <input
+                        aria-label="Harga layanan baru"
+                        inputMode="numeric"
+                        placeholder="Misal: 25000"
+                        value={newSvcPrice}
+                        onChange={(e) => setNewSvcPrice(e.target.value)}
+                        className={`${inputClass} mt-1 bg-surface`}
+                      />
+                    </label>
+
+                    <label className="block text-xs font-semibold">
+                      {newSvcUnit === 'kg' ? 'Berat (kg)' : `Jumlah (${newSvcUnit})`}
+                      <input
+                        aria-label="Jumlah layanan baru"
+                        inputMode="decimal"
+                        value={newSvcQty}
+                        onChange={(e) => setNewSvcQty(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault()
+                            saveQuickService()
+                          }
+                        }}
+                        className={`${inputClass} mt-1 bg-surface`}
+                      />
+                    </label>
+
+                    <label className="block text-xs font-semibold">
+                      Kategori (opsional)
+                      <input
+                        aria-label="Kategori layanan baru"
+                        list="quick-service-categories"
+                        placeholder="Pakaian, Tas, Lainnya..."
+                        value={newSvcCategory}
+                        onChange={(e) => setNewSvcCategory(e.target.value)}
+                        className={`${inputClass} mt-1 bg-surface`}
+                      />
+                      <datalist id="quick-service-categories">
+                        {serviceCategories.map((c) => (
+                          <option key={c} value={c} />
+                        ))}
+                      </datalist>
+                    </label>
+                  </div>
+
+                  {svcError && (
+                    <p role="alert" className="text-xs font-medium text-danger">
+                      {svcError}
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={Boolean(exactActiveDup)}
+                      onClick={saveQuickService}
+                      className={`${primaryButton} btn-sm`}
+                    >
+                      Simpan &amp; Tambahkan
+                    </button>
+                    <button
+                      type="button"
+                      onClick={closeQuickAddService}
+                      className="btn btn-secondary btn-sm"
+                    >
+                      Batal
+                    </button>
+                  </div>
+                </div>
+              )}
               <label>
                 <span className="sr-only">Berat atau jumlah</span>
                 <input
+                  ref={qtyInputRef}
                   inputMode="decimal"
                   placeholder={selected?.unit === 'kg' ? 'Berat (kg)' : selected && isDecimalUnit(selected.unit) ? `Jumlah (${selected.unit})` : 'Jumlah'}
                   value={qty}
