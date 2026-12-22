@@ -126,8 +126,6 @@ describe('Development 7B–7C — Migration Safety, Conflicts, Idempotency & Pos
     // Transaksi baru pasca-migrasi tidak konflik dengan nomor invoice historis
     const freshOrder = createOrder({
       customerId: getState().customers[0].id,
-      customerName: getState().customers[0].name,
-      customerPhone: getState().customers[0].phone,
       items: [{ serviceId: getState().services[0].id, name: getState().services[0].name, unit: getState().services[0].unit, qty: 3, price: getState().services[0].price }],
       note: 'Pasca migrasi',
     })

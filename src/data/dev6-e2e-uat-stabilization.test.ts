@@ -66,25 +66,23 @@ describe('Development 6 — Independent Transaction Calculation & Immutability (
     const pPcs = pcsSvc.price
     // Expected dihitung independen dengan aturan pembulatan ke atas kelipatan Rp500 (BL-04) & min 3 kg (BL-03)
     const ceil500 = (n: number) => Math.ceil(n / 500) * 500
-    expect(orderTotal([{ serviceId: kiloSvc.id, name: kiloSvc.name, unit: 'kg', qty: 1, price: pKg }])).toBe(ceil500(3 * pKg))
-    expect(orderTotal([{ serviceId: kiloSvc.id, name: kiloSvc.name, unit: 'kg', qty: 2.5, price: pKg }])).toBe(ceil500(3 * pKg))
-    expect(orderTotal([{ serviceId: kiloSvc.id, name: kiloSvc.name, unit: 'kg', qty: 3, price: pKg }])).toBe(ceil500(3 * pKg))
-    expect(orderTotal([{ serviceId: kiloSvc.id, name: kiloSvc.name, unit: 'kg', qty: 4.2, price: pKg }])).toBe(ceil500(Math.round(4.2 * pKg)))
-    expect(orderTotal([{ serviceId: kiloSvc.id, name: kiloSvc.name, unit: 'kg', qty: 1.5, price: pKg }], true)).toBe(ceil500(Math.round(1.5 * pKg)))
+    expect(orderTotal([{ unit: 'kg', qty: 1, price: pKg }])).toBe(ceil500(3 * pKg))
+    expect(orderTotal([{ unit: 'kg', qty: 2.5, price: pKg }])).toBe(ceil500(3 * pKg))
+    expect(orderTotal([{ unit: 'kg', qty: 3, price: pKg }])).toBe(ceil500(3 * pKg))
+    expect(orderTotal([{ unit: 'kg', qty: 4.2, price: pKg }])).toBe(ceil500(Math.round(4.2 * pKg)))
+    expect(orderTotal([{ unit: 'kg', qty: 1.5, price: pKg }], true)).toBe(ceil500(Math.round(1.5 * pKg)))
 
     const mixedExpected = ceil500(3 * pKg + 2 * pPcs)
     expect(
       orderTotal([
-        { serviceId: kiloSvc.id, name: kiloSvc.name, unit: 'kg', qty: 2, price: pKg },
-        { serviceId: pcsSvc.id, name: pcsSvc.name, unit: 'pcs', qty: 2, price: pPcs },
+        { unit: 'kg', qty: 2, price: pKg },
+        { unit: 'pcs', qty: 2, price: pPcs },
       ]),
     ).toBe(mixedExpected)
 
     expect(() =>
       createOrder({
         customerId: customer.id,
-        customerName: customer.name,
-        customerPhone: customer.phone,
         items: [{ serviceId: pcsSvc.id, name: pcsSvc.name, unit: 'pcs', qty: -1, price: pPcs }],
         note: '',
       }),
@@ -92,13 +90,11 @@ describe('Development 6 — Independent Transaction Calculation & Immutability (
 
     const historical = createOrder({
       customerId: customer.id,
-      customerName: customer.name,
-      customerPhone: customer.phone,
       items: [{ serviceId: pcsSvc.id, name: pcsSvc.name, unit: 'pcs', qty: 2, price: pPcs }],
       note: 'Uji imutabilitas',
     })
     const originalTotal = historical.total
-    updateService(pcsSvc.id, pcsSvc.name, pPcs + 15000, pcsSvc.unit)
+    updateService(pcsSvc.id, pcsSvc.name, pPcs + 15000)
     setServiceActive(pcsSvc.id, false)
 
     const reloaded = getState().orders.find((o) => o.id === historical.id)!
@@ -119,8 +115,6 @@ describe('Development 6 — Payment, DP, Settlement & Financial Reconciliation (
 
     const order = createOrder({
       customerId: customer.id,
-      customerName: customer.name,
-      customerPhone: customer.phone,
       items: [{ serviceId: svc.id, name: 'Paket Uji 100k', unit: 'pcs', qty: 1, price: 100_000 }],
       note: '',
     })
@@ -187,7 +181,6 @@ describe('Development 6 — Attendance Duration, Inventory Ledger & Concurrency 
     const cls = classifyAttendanceRecord({
       id: 'a1',
       employeeId: 'em1',
-      employeeName: 'Rina',
       date: '2026-12-22',
       shift: '08:00–17:00',
       checkIn: '2026-12-22T08:10:00+07:00',
@@ -241,8 +234,6 @@ describe('Development 6 — Full Business Day, 7-Day Simulation & Printer Failur
     const cust = addCustomer('Pelanggan Simulasi Hari Ini', '081234567890')
     const ord1 = createOrder({
       customerId: cust.id,
-      customerName: cust.name,
-      customerPhone: cust.phone,
       items: [{ serviceId: svc.id, name: svc.name, unit: 'kg', qty: 4, price: svc.price }],
       note: 'Simulasi pagi',
       initialPayment: { amount: 10_000, method: 'cash' },
@@ -256,11 +247,11 @@ describe('Development 6 — Full Business Day, 7-Day Simulation & Printer Failur
 
     // Sesi 4: Simulasi gangguan — printer terputus tidak membatalkan transaksi
     const failingAdapter: PrintTransportAdapter = {
-      id: 'rawbt',
+      kind: 'rawbt',
       label: 'Mock Disconnected',
       isAvailable: () => true,
       send: async () => {
-        throw new PrinterError('DISCONNECTED', 'Bluetooth printer tidak aktif')
+        throw new PrinterError('PRINTER_OFFLINE', 'Bluetooth printer tidak aktif')
       },
     }
     const mgr = new PrintJobManager()
@@ -295,8 +286,6 @@ describe('Development 6 — Full Business Day, 7-Day Simulation & Printer Failur
     for (let day = 1; day <= 7; day++) {
       const o = createOrder({
         customerId: cust.id,
-        customerName: cust.name,
-        customerPhone: cust.phone,
         items: [{ serviceId: svc.id, name: svc.name, unit: 'kg', qty: 3 + (day % 3), price: svc.price }],
         note: `Simulasi hari ke-${day}`,
         initialPayment: { amount: 5000, method: 'cash' },
@@ -323,8 +312,6 @@ describe('Development 6 — Full Business Day, 7-Day Simulation & Printer Failur
     const existingNumbers = new Set(getState().orders.map((o) => o.number))
     const postRestoreOrder = createOrder({
       customerId: cust.id,
-      customerName: cust.name,
-      customerPhone: cust.phone,
       items: [{ serviceId: svc.id, name: svc.name, unit: 'kg', qty: 3, price: svc.price }],
       note: 'Transaksi baru pasca-restore',
     })

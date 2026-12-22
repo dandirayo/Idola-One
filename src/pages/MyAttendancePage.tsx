@@ -13,7 +13,8 @@ const time = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digi
 const day = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })
 
 export function MyAttendancePage() {
-  const { session, business } = useAuth()
+  const { session, businessId } = useAuth()
+  const business = useStore((s) => s.businesses.find((b) => b.id === businessId))
   const attendance = useStore((s) => s.attendance)
   const shifts = useStore((s) => s.shifts)
   const [mode, setMode] = useState<'in' | 'out' | null>(null)

@@ -16,6 +16,7 @@ import {
   type PrintTransportMode,
   type ReceiptFormatMode,
 } from '@/lib/printer'
+import { useStore } from '@/data/store'
 import { useAuth } from '@/lib/auth'
 import { COLUMNS, type DocKind, type Line, type PaperWidth } from '@/lib/receipt'
 
@@ -95,7 +96,8 @@ export function PrintDialog({
   /** Bila true, tolak cetak jika pengguna tidak sedang di unit usaha Laundry. */
   requireLaundryContext?: boolean
 }) {
-  const { business } = useAuth()
+  const { businessId } = useAuth()
+  const business = useStore((s) => s.businesses.find((b) => b.id === businessId))
   const [config, setConfig] = useState(() => loadPrinterConfig())
   const [width, setWidth] = useState<PaperWidth>(paperWidth)
   const [selectedIndex, setSelectedIndex] = useState(0)

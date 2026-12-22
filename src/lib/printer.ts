@@ -412,7 +412,7 @@ export function createWebBluetoothTransport(): PrintTransportAdapter {
         const char = await ensureCharacteristic(timeoutMs)
         const chunkSize = 100
         for (let offset = 0; offset < payload.length; offset += chunkSize) {
-          const slice = payload.subarray(offset, Math.min(offset + chunkSize, payload.length))
+          const slice = new Uint8Array(payload.subarray(offset, Math.min(offset + chunkSize, payload.length)))
           const writePromise = char.properties.writeWithoutResponse && char.writeValueWithoutResponse
             ? char.writeValueWithoutResponse(slice)
             : char.writeValueWithResponse

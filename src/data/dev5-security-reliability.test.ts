@@ -279,11 +279,9 @@ describe('Development 5 — 100 Synthetic Transactions Financial Reconciliation 
       const svc = useKilo ? kiloSvc : pcsSvc
       const order = createOrder({
         customerId: customer.id,
-        customerName: customer.name,
-        customerPhone: customer.phone,
         items: [{ serviceId: svc.id, name: svc.name, unit: svc.unit, qty, price: svc.price }],
         note: '',
-        initialPayment: i % 5 === 0 ? { amount: 5000, method: 'cash' } : undefined,
+        initialPayment: i % 5 === 0 ? { amount: 5000, method: 'cash' } : null,
       })
 
       if (i % 10 === 0) {
