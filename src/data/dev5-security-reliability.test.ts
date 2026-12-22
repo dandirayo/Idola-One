@@ -281,6 +281,7 @@ describe('Development 5 — 100 Synthetic Transactions Financial Reconciliation 
         customerId: customer.id,
         items: [{ serviceId: svc.id, name: svc.name, unit: svc.unit, qty, price: svc.price }],
         note: '',
+        skipMinKg: false,
         initialPayment: i % 5 === 0 ? { amount: 5000, method: 'cash' } : null,
       })
 

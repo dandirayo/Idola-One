@@ -85,6 +85,8 @@ describe('Development 6 — Independent Transaction Calculation & Immutability (
         customerId: customer.id,
         items: [{ serviceId: pcsSvc.id, name: pcsSvc.name, unit: 'pcs', qty: -1, price: pPcs }],
         note: '',
+        skipMinKg: false,
+        initialPayment: null,
       }),
     ).toThrow()
 
@@ -92,6 +94,8 @@ describe('Development 6 — Independent Transaction Calculation & Immutability (
       customerId: customer.id,
       items: [{ serviceId: pcsSvc.id, name: pcsSvc.name, unit: 'pcs', qty: 2, price: pPcs }],
       note: 'Uji imutabilitas',
+      skipMinKg: false,
+      initialPayment: null,
     })
     const originalTotal = historical.total
     updateService(pcsSvc.id, pcsSvc.name, pPcs + 15000)
@@ -117,6 +121,8 @@ describe('Development 6 — Payment, DP, Settlement & Financial Reconciliation (
       customerId: customer.id,
       items: [{ serviceId: svc.id, name: 'Paket Uji 100k', unit: 'pcs', qty: 1, price: 100_000 }],
       note: '',
+      skipMinKg: false,
+      initialPayment: null,
     })
     expect(order.total).toBe(100_000)
     expect(paymentStatus(order.total, 0)).toBe('unpaid')
@@ -182,7 +188,6 @@ describe('Development 6 — Attendance Duration, Inventory Ledger & Concurrency 
       id: 'a1',
       employeeId: 'em1',
       date: '2026-12-22',
-      shift: '08:00–17:00',
       checkIn: '2026-12-22T08:10:00+07:00',
       checkOut: '2026-12-22T17:15:00+07:00',
       lateMinutes: 0,
@@ -236,6 +241,7 @@ describe('Development 6 — Full Business Day, 7-Day Simulation & Printer Failur
       customerId: cust.id,
       items: [{ serviceId: svc.id, name: svc.name, unit: 'kg', qty: 4, price: svc.price }],
       note: 'Simulasi pagi',
+      skipMinKg: false,
       initialPayment: { amount: 10_000, method: 'cash' },
     })
     consumeStock(invId, 300, 'Cuci batch pagi', { reason: 'usage' })
@@ -247,9 +253,8 @@ describe('Development 6 — Full Business Day, 7-Day Simulation & Printer Failur
 
     // Sesi 4: Simulasi gangguan — printer terputus tidak membatalkan transaksi
     const failingAdapter: PrintTransportAdapter = {
-      kind: 'rawbt',
-      label: 'Mock Disconnected',
-      isAvailable: () => true,
+      mode: 'rawbt',
+      isSupported: () => true,
       send: async () => {
         throw new PrinterError('PRINTER_OFFLINE', 'Bluetooth printer tidak aktif')
       },
@@ -288,6 +293,7 @@ describe('Development 6 — Full Business Day, 7-Day Simulation & Printer Failur
         customerId: cust.id,
         items: [{ serviceId: svc.id, name: svc.name, unit: 'kg', qty: 3 + (day % 3), price: svc.price }],
         note: `Simulasi hari ke-${day}`,
+        skipMinKg: false,
         initialPayment: { amount: 5000, method: 'cash' },
       })
       if (day % 2 === 0) addPayment(o.id, o.total - 5000, 'transfer')
@@ -314,6 +320,8 @@ describe('Development 6 — Full Business Day, 7-Day Simulation & Printer Failur
       customerId: cust.id,
       items: [{ serviceId: svc.id, name: svc.name, unit: 'kg', qty: 3, price: svc.price }],
       note: 'Transaksi baru pasca-restore',
+      skipMinKg: false,
+      initialPayment: null,
     })
     expect(existingNumbers.has(postRestoreOrder.number)).toBe(false)
 

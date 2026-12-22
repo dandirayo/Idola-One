@@ -128,6 +128,8 @@ describe('Development 7B–7C — Migration Safety, Conflicts, Idempotency & Pos
       customerId: getState().customers[0].id,
       items: [{ serviceId: getState().services[0].id, name: getState().services[0].name, unit: getState().services[0].unit, qty: 3, price: getState().services[0].price }],
       note: 'Pasca migrasi',
+      skipMinKg: false,
+      initialPayment: null,
     })
     expect(freshOrder.number).not.toBe('IDL-LEG-0001')
 
