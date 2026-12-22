@@ -66,6 +66,9 @@ export function OrderNewPage() {
   const [method, setMethod] = useState<PaymentMethod>('cash')
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
+  const submitKeyRef = useRef<string | null>(null)
   const [autoPrint, setAutoPrintState] = useState(readAutoPrint)
   const setAutoPrint = (v: boolean) => {
     setAutoPrintState(v)
@@ -212,7 +215,11 @@ export function OrderNewPage() {
 
   function submit(e: FormEvent) {
     e.preventDefault()
+    if (submittingRef.current) return
+    submittingRef.current = true
+    setSubmitting(true)
     setError(null)
+    if (!submitKeyRef.current) submitKeyRef.current = `ord-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
     try {
       const order = createOrder({
         customerId,
@@ -220,9 +227,13 @@ export function OrderNewPage() {
         skipMinKg,
         note,
         initialPayment: payAmount > 0 ? { amount: payAmount, method } : null,
+        idempotencyKey: submitKeyRef.current,
       })
       navigate(`/orders/${order.id}`, { replace: true, state: autoPrint ? { print: ['receipt', 'label'] } : null })
     } catch (err) {
+      submittingRef.current = false
+      setSubmitting(false)
+      submitKeyRef.current = null
       setError(err instanceof Error ? err.message : 'Gagal menyimpan pesanan.')
     }
   }
@@ -646,8 +657,8 @@ export function OrderNewPage() {
               <input type="checkbox" checked={autoPrint} onChange={(e) => setAutoPrint(e.target.checked)} />
               Cetak otomatis Nota + Label setelah simpan
             </label>
-            <button type="submit" className={`${primaryButton} btn-lg mt-4 hidden w-full lg:inline-flex`}>
-              Simpan Pesanan
+            <button type="submit" disabled={submitting} className={`${primaryButton} btn-lg mt-4 hidden w-full lg:inline-flex`}>
+              {submitting ? 'Menyimpan...' : 'Simpan Pesanan'}
             </button>
           </Card>
         </aside>
@@ -662,8 +673,8 @@ export function OrderNewPage() {
           <p className="text-sm font-semibold text-muted">Perkiraan total</p>
           <p className="text-xl font-bold tabular-nums">{formatRupiah(estimate)}</p>
         </div>
-        <button type="submit" className={`${primaryButton} btn-lg ml-auto flex-1 sm:flex-none`}>
-          Simpan Pesanan
+        <button type="submit" disabled={submitting} className={`${primaryButton} btn-lg ml-auto flex-1 sm:flex-none`}>
+          {submitting ? 'Menyimpan...' : 'Simpan Pesanan'}
         </button>
       </div>
     </form>

@@ -20,7 +20,9 @@ import {
 } from '@/lib/requests'
 import { dateKey, lateMinutes, minutesOf, shiftPresets, weekdayIndex, type ShiftSlot } from '@/lib/shifts'
 import { formatQty, formatRupiah } from '@/lib/format'
+import { convertToBaseUnit, roundStockQty, type StockMovementReason } from '@/lib/inventory'
 import {
+  isDecimalUnit,
   nextStatuses,
   normalizePhone,
   orderTotal,
@@ -112,15 +114,37 @@ export interface InventoryItem {
   unit: string
   stock: number
   min: number
+  /** Opsional (Dev 3): kategori barang (misal Bahan Cuci, Kemasan, Perlengkapan). */
+  category?: string
+  /** Opsional (Dev 3): satuan pembelian (misal jeriken, dus, pack). */
+  purchaseUnit?: string
+  /** Opsional (Dev 3): faktor konversi dari satuan beli ke satuan dasar (misal 5000). */
+  conversionFactor?: number
+  /** Opsional (Dev 3): hapus lunak agar barang berriwayat tidak hilang. Default aktif. */
+  active?: boolean
+  /** Opsional (Dev 3): keterikatan unit usaha. */
+  businessId?: string
 }
 
 export interface StockMovement {
   id: string
   itemId: string
   type: 'IN' | 'OUT' | 'ADJ'
-  qty: number // IN dan OUT selalu positif, ADJ boleh negatif
+  qty: number // IN dan OUT selalu positif (dalam satuan dasar), ADJ boleh negatif
   note: string
   at: string
+  /** Opsional (Dev 3): kategori alasan mutasi (purchase, usage, waste, damaged, opname, reversal, adjustment). */
+  reason?: StockMovementReason
+  /** Opsional (Dev 3): snapshot jumlah asli saat input memakai satuan beli. */
+  inputQty?: number
+  /** Opsional (Dev 3): snapshot satuan beli saat transaksi (tidak berubah jika faktor diubah di masa depan). */
+  inputUnit?: string
+  /** Opsional (Dev 3): snapshot faktor konversi saat transaksi. */
+  conversionFactor?: number
+  /** Opsional (Dev 3): aktor pencatat mutasi. */
+  actor?: string
+  /** Opsional (Dev 3): referensi ke movementId asal (misal untuk reversal) atau sesi opname. */
+  referenceId?: string
 }
 
 export interface Expense {
@@ -201,6 +225,8 @@ export interface ShiftRow {
   weekday: number // Senin = 0
   start: string
   end: string
+  /** Opsional (Dev 3): true bila shift melewati tengah malam. */
+  overnight?: boolean
 }
 
 export interface AttendanceRecord {
@@ -214,6 +240,9 @@ export interface AttendanceRecord {
   photoOut?: string
   source: 'selfie' | 'manual'
   note: string
+  /** Opsional (Dev 3): penanda record pernah dikoreksi Owner (riwayat lengkap ada di Audit). */
+  corrected?: boolean
+  correctedReason?: string
 }
 
 export interface PosProduct {
@@ -667,7 +696,7 @@ export function makeNotification(n: Omit<AppNotification, 'id' | 'at' | 'read'>)
 /** Jadwal shift karyawan pada hari tertentu (Senin = 0). Kosong berarti libur. */
 export function shiftFor(employeeId: string, weekday: number): ShiftSlot | null {
   const row = state.shifts.find((r) => r.employeeId === employeeId && r.weekday === weekday)
-  return row ? { start: row.start, end: row.end } : null
+  return row ? { start: row.start, end: row.end, ...(row.overnight ? { overnight: true } : {}) } : null
 }
 
 function subscribe(listener: () => void) {
@@ -689,19 +718,49 @@ export function getOrder(id: string | undefined): Order | undefined {
   return state.orders.find((o) => o.id === id)
 }
 
+const MAX_IDEMPOTENCY_KEYS = 500
+const orderIdempotency = new Map<string, string>()
+const paymentIdempotency = new Map<string, string>()
+
+function rememberKey(map: Map<string, string>, key: string, value: string) {
+  if (map.size >= MAX_IDEMPOTENCY_KEYS) {
+    const oldest = map.keys().next().value
+    if (oldest !== undefined) map.delete(oldest)
+  }
+  map.set(key, value)
+}
+
 export interface NewOrderInput {
   customerId: string
   items: OrderItem[]
   skipMinKg: boolean
   note: string
   initialPayment: { amount: number; method: PaymentMethod } | null
+  /** Opsional: kunci idempotensi sisi klien untuk mencegah duplikasi klik ganda / retry. */
+  idempotencyKey?: string
 }
 
 export function createOrder(input: NewOrderInput): Order {
+  const idemKey = input.idempotencyKey?.trim()
+  if (idemKey) {
+    const existingId = orderIdempotency.get(idemKey)
+    if (existingId) {
+      const existing = state.orders.find((o) => o.id === existingId)
+      if (existing) return existing
+    }
+  }
   const customer = state.customers.find((c) => c.id === input.customerId)
   if (!customer) throw new Error('Pilih pelanggan terlebih dahulu.')
+  if (!customer.active) throw new Error('Pelanggan sudah nonaktif. Aktifkan terlebih dahulu.')
   if (input.items.length === 0) throw new Error('Tambahkan minimal satu layanan.')
   const items: OrderItem[] = input.items.map((it) => {
+    if (!Number.isFinite(it.qty) || it.qty <= 0) throw new Error('Berat atau jumlah item harus lebih dari nol.')
+    const decimal = isDecimalUnit(it.unit)
+    const step = decimal ? 0.1 : 1
+    if (Math.abs(it.qty / step - Math.round(it.qty / step)) > 1e-9) {
+      throw new Error(decimal ? `Jumlah per 0,1 ${it.unit}.` : 'Jumlah harus bilangan bulat.')
+    }
+    if (!Number.isInteger(it.price) || it.price < 0) throw new Error('Harga item tidak valid.')
     if (!it.incentive || it.incentive.perUnit === 0) {
       const { incentive: _drop, ...rest } = it
       void _drop
@@ -721,6 +780,7 @@ export function createOrder(input: NewOrderInput): Order {
   const stamp = uid('')
   if (input.initialPayment) {
     requirePositive(input.initialPayment.amount, 'Nominal pembayaran')
+    if (!Number.isInteger(input.initialPayment.amount)) throw new Error('Nominal pembayaran harus bilangan bulat.')
     if (input.initialPayment.amount > total) throw new Error('Pembayaran awal melebihi total pesanan.')
   }
   const paid = input.initialPayment?.amount ?? 0
@@ -748,6 +808,7 @@ export function createOrder(input: NewOrderInput): Order {
     orders: [order, ...state.orders],
     cash: [...state.cash, ...order.payments.map((p) => paymentCash(order, p))],
   })
+  if (idemKey) rememberKey(orderIdempotency, idemKey, order.id)
   return order
 }
 
@@ -978,11 +1039,26 @@ export function setOrderStatus(id: string, status: OrderStatus) {
   })
 }
 
-export function addPayment(id: string, amount: number, method: PaymentMethod) {
+export function addPayment(
+  id: string,
+  amount: number,
+  method: PaymentMethod,
+  options?: { idempotencyKey?: string },
+) {
   const order = getOrder(id)
   if (!order) throw new Error('Pesanan tidak ditemukan.')
+  const idemKey = options?.idempotencyKey?.trim()
+  if (idemKey) {
+    const existingPaymentId = paymentIdempotency.get(`${id}:${idemKey}`)
+    if (existingPaymentId && order.payments.some((p) => p.id === existingPaymentId)) return
+  }
+  if (order.status === 'cancelled') {
+    throw new Error('Pesanan yang dibatalkan tidak bisa menerima pembayaran.')
+  }
+  if (!Number.isFinite(amount) || !Number.isInteger(amount) || amount <= 0) {
+    throw new Error('Nominal harus bilangan bulat lebih dari nol.')
+  }
   const remaining = order.total - order.paid
-  if (amount <= 0) throw new Error('Nominal harus lebih dari nol.')
   if (amount > remaining) throw new Error('Nominal melebihi sisa tagihan.')
   const payment: Payment = { id: uid('p'), amount, method, at: new Date().toISOString() }
   emit({
@@ -992,7 +1068,10 @@ export function addPayment(id: string, amount: number, method: PaymentMethod) {
     ),
     cash: [...state.cash, paymentCash(order, payment)],
   })
+  if (idemKey) rememberKey(paymentIdempotency, `${id}:${idemKey}`, payment.id)
 }
+
+const stockIdempotency = new Map<string, string>()
 
 function requireItem(itemId: string): InventoryItem {
   const item = state.inventory.find((i) => i.id === itemId)
@@ -1000,54 +1079,119 @@ function requireItem(itemId: string): InventoryItem {
   return item
 }
 
+function requireActiveItem(itemId: string): InventoryItem {
+  const item = requireItem(itemId)
+  if (item.active === false) throw new Error(`Barang ${item.name} sudah nonaktif. Aktifkan terlebih dahulu.`)
+  return item
+}
+
 export function requirePositive(value: number, label: string) {
   if (!Number.isFinite(value) || value <= 0) throw new Error(`${label} harus lebih dari nol.`)
 }
 
-function move(itemId: string, type: StockMovement['type'], qty: number, note: string): StockMovement {
-  return { id: `m${Date.now()}-${state.movements.length}`, itemId, type, qty, note, at: new Date().toISOString() }
+function move(
+  itemId: string,
+  type: StockMovement['type'],
+  qty: number,
+  note: string,
+  extra?: Partial<Pick<StockMovement, 'reason' | 'inputQty' | 'inputUnit' | 'conversionFactor' | 'referenceId'>>,
+): StockMovement {
+  return {
+    id: uid('m'),
+    itemId,
+    type,
+    qty: roundStockQty(qty),
+    note,
+    at: new Date().toISOString(),
+    actor: actorName,
+    ...extra,
+  }
+}
+
+export interface BuyStockOptions {
+  /** Bila true dan barang memiliki purchaseUnit + conversionFactor, qty dikonversi otomatis ke satuan dasar. */
+  usePurchaseUnit?: boolean
+  idempotencyKey?: string
 }
 
 /**
- * Beli stok: mutasi masuk, pengeluaran kategori Stok, dan kas keluar dalam satu
- * langkah. Bila salah satu gagal, tidak ada yang tersimpan.
+ * Beli stok: mutasi masuk (mendukung konversi satuan pembelian), pengeluaran kategori Stok,
+ * dan kas keluar dalam satu langkah. Bila salah satu gagal, tidak ada yang tersimpan.
  */
-export function buyStock(itemId: string, qty: number, amount: number, method: PaymentMethod, note: string) {
-  const item = requireItem(itemId)
+export function buyStock(
+  itemId: string,
+  qty: number,
+  amount: number,
+  method: PaymentMethod,
+  note: string,
+  options?: BuyStockOptions,
+) {
+  const idemKey = options?.idempotencyKey?.trim()
+  if (idemKey && stockIdempotency.has(`buy:${idemKey}`)) return
+
+  const item = requireActiveItem(itemId)
   requirePositive(qty, 'Jumlah')
   requirePositive(amount, 'Nominal')
+
+  let baseQty = roundStockQty(qty)
+  let convMeta: Partial<Pick<StockMovement, 'inputQty' | 'inputUnit' | 'conversionFactor'>> = {}
+  let descQty = `${formatQty(baseQty)} ${item.unit}`
+
+  if (options?.usePurchaseUnit) {
+    if (!item.purchaseUnit || !item.conversionFactor) {
+      throw new Error(`Barang ${item.name} belum memiliki konfigurasi konversi satuan pembelian.`)
+    }
+    baseQty = convertToBaseUnit(qty, item.conversionFactor)
+    convMeta = { inputQty: roundStockQty(qty), inputUnit: item.purchaseUnit, conversionFactor: item.conversionFactor }
+    descQty = `${formatQty(qty)} ${item.purchaseUnit} (${formatQty(baseQty)} ${item.unit})`
+  }
+
   const expense: Expense = {
     id: uid('e'),
-    description: `Beli ${item.name} (${qty} ${item.unit})${note ? ` · ${note}` : ''}`,
+    description: `Beli ${item.name} (${descQty})${note ? ` · ${note}` : ''}`,
     category: 'Stok',
     amount,
     method,
     at: new Date().toISOString(),
   }
+  const mv = move(itemId, 'IN', baseQty, note, { reason: 'purchase', ...convMeta })
   emit({
     ...state,
-    inventory: state.inventory.map((i) => (i.id === itemId ? { ...i, stock: i.stock + qty } : i)),
-    movements: [move(itemId, 'IN', qty, note), ...state.movements],
+    inventory: state.inventory.map((i) => (i.id === itemId ? { ...i, stock: roundStockQty(i.stock + baseQty) } : i)),
+    movements: [mv, ...state.movements],
     expenses: [expense, ...state.expenses],
     cash: [...state.cash, expenseCash(expense)],
   })
+  if (idemKey) rememberKey(stockIdempotency, `buy:${idemKey}`, mv.id)
 }
 
-/** Pakai stok: mutasi keluar dengan pemeriksaan sisa. Tidak membuat pengeluaran kas. */
-export function consumeStock(itemId: string, qty: number, note: string) {
-  const item = requireItem(itemId)
+export interface ConsumeStockOptions {
+  reason?: 'usage' | 'waste' | 'damaged'
+  idempotencyKey?: string
+}
+
+/** Pakai / rusak / terbuang stok: mutasi keluar dengan pemeriksaan sisa. Tidak membuat pengeluaran kas. */
+export function consumeStock(itemId: string, qty: number, note: string, options?: ConsumeStockOptions) {
+  const idemKey = options?.idempotencyKey?.trim()
+  if (idemKey && stockIdempotency.has(`use:${idemKey}`)) return
+
+  const item = requireActiveItem(itemId)
   requirePositive(qty, 'Jumlah')
-  if (qty > item.stock) throw new Error(`Stok tidak cukup. Sisa ${item.stock} ${item.unit}.`)
-  const crossesMin = item.stock > item.min && item.stock - qty <= item.min
+  const cleanQty = roundStockQty(qty)
+  if (cleanQty > item.stock) throw new Error(`Stok tidak cukup. Sisa ${item.stock} ${item.unit}.`)
+  const nextStock = roundStockQty(item.stock - cleanQty)
+  const crossesMin = item.stock > item.min && nextStock <= item.min
+  const reason = options?.reason ?? 'usage'
+  const mv = move(itemId, 'OUT', cleanQty, note, { reason })
   emit({
     ...state,
-    inventory: state.inventory.map((i) => (i.id === itemId ? { ...i, stock: i.stock - qty } : i)),
-    movements: [move(itemId, 'OUT', qty, note), ...state.movements],
+    inventory: state.inventory.map((i) => (i.id === itemId ? { ...i, stock: nextStock } : i)),
+    movements: [mv, ...state.movements],
     notifications: crossesMin
       ? [
           makeNotification({
             title: `Stok menipis: ${item.name}`,
-            body: `Sisa ${formatQty(item.stock - qty)} ${item.unit}, batas minimum ${formatQty(item.min)}`,
+            body: `Sisa ${formatQty(nextStock)} ${item.unit}, batas minimum ${formatQty(item.min)}`,
             link: '/inventory',
             audience: 'owner',
           }),
@@ -1055,18 +1199,212 @@ export function consumeStock(itemId: string, qty: number, note: string) {
         ]
       : state.notifications,
   })
+  if (idemKey) rememberKey(stockIdempotency, `use:${idemKey}`, mv.id)
 }
 
-/** Koreksi plus-minus (stok awal atau opname), khusus owner. */
-export function adjustStock(itemId: string, delta: number, note: string) {
+export interface AdjustStockOptions {
+  reason?: 'adjustment' | 'opname' | 'reversal'
+  referenceId?: string
+  idempotencyKey?: string
+}
+
+/** Koreksi plus-minus (stok awal, opname, atau penyesuaian), khusus owner. Tercatat di Audit. */
+export function adjustStock(itemId: string, delta: number, note: string, options?: AdjustStockOptions) {
+  const idemKey = options?.idempotencyKey?.trim()
+  if (idemKey && stockIdempotency.has(`adj:${idemKey}`)) return
+
   const item = requireItem(itemId)
   if (!Number.isFinite(delta) || delta === 0) throw new Error('Isi selisih stok, bukan nol.')
-  if (item.stock + delta < 0) throw new Error(`Stok tidak boleh negatif. Sisa ${item.stock} ${item.unit}.`)
+  const cleanDelta = roundStockQty(delta)
+  const nextStock = roundStockQty(item.stock + cleanDelta)
+  if (nextStock < 0) throw new Error(`Stok tidak boleh negatif. Sisa ${item.stock} ${item.unit}.`)
+  const reason = options?.reason ?? 'adjustment'
+  const mv = move(itemId, 'ADJ', cleanDelta, note, { reason, referenceId: options?.referenceId })
   emit({
     ...state,
-    inventory: state.inventory.map((i) => (i.id === itemId ? { ...i, stock: i.stock + delta } : i)),
-    movements: [move(itemId, 'ADJ', delta, note), ...state.movements],
+    inventory: state.inventory.map((i) => (i.id === itemId ? { ...i, stock: nextStock } : i)),
+    movements: [mv, ...state.movements],
+    audit: [
+      makeAudit(
+        'Stok',
+        itemId,
+        item.name,
+        reason === 'opname' ? 'Stock opname' : reason === 'reversal' ? 'Pembalikan mutasi stok' : 'Koreksi stok',
+        `${formatQty(item.stock)} ${item.unit}`,
+        `${formatQty(nextStock)} ${item.unit} (${cleanDelta > 0 ? '+' : ''}${formatQty(cleanDelta)})${note ? ` · ${note}` : ''}`,
+      ),
+      ...state.audit,
+    ],
   })
+  if (idemKey) rememberKey(stockIdempotency, `adj:${idemKey}`, mv.id)
+}
+
+/** Nonaktifkan / aktifkan barang stok (hapus lunak agar riwayat mutasi tetap utuh). */
+export function setInventoryItemActive(id: string, active: boolean) {
+  const item = requireItem(id)
+  if ((item.active !== false) === active) return
+  emit({
+    ...state,
+    inventory: state.inventory.map((i) => (i.id === id ? { ...i, active } : i)),
+    audit: [
+      makeAudit('Stok', id, item.name, active ? 'Aktifkan barang' : 'Nonaktifkan barang', item.active === false ? 'Nonaktif' : 'Aktif', active ? 'Aktif' : 'Nonaktif'),
+      ...state.audit,
+    ],
+  })
+}
+
+export interface StockOpnameEntry {
+  itemId: string
+  physicalQty: number
+  reason: string
+  /** Opsional: snapshot stok sistem saat form opname dibuka; bila berubah saat simpan, transaksi ditolak (conflict guard). */
+  expectedSystemStock?: number
+}
+
+export interface StockOpnameResult {
+  opnameId: string
+  adjustedCount: number
+  skippedCount: number
+  deltas: { itemId: string; systemStock: number; physicalQty: number; delta: number }[]
+}
+
+/**
+ * Stock Opname aman: menghitung selisih `fisik - sistem` secara atomik,
+ * mendeteksi konflik bila ada mutasi baru setelah snapshot dibuka,
+ * mewajibkan alasan untuk selisih != 0, mencatat mutasi `opname` + Audit, dan idempotent.
+ */
+export function submitStockOpname(
+  entries: StockOpnameEntry[],
+  options?: { idempotencyKey?: string },
+): StockOpnameResult {
+  const idemKey = options?.idempotencyKey?.trim()
+  if (idemKey && stockIdempotency.has(`opname:${idemKey}`)) {
+    return { opnameId: stockIdempotency.get(`opname:${idemKey}`)!, adjustedCount: 0, skippedCount: entries.length, deltas: [] }
+  }
+  if (entries.length === 0) throw new Error('Isi minimal satu barang untuk stock opname.')
+
+  const opnameId = uid('opn')
+  const planned: { item: InventoryItem; physicalQty: number; delta: number; reason: string }[] = []
+  const seen = new Set<string>()
+  let skippedCount = 0
+
+  for (const entry of entries) {
+    if (seen.has(entry.itemId)) throw new Error('Barang duplikat pada daftar stock opname.')
+    seen.add(entry.itemId)
+    const item = requireItem(entry.itemId)
+    if (!Number.isFinite(entry.physicalQty) || entry.physicalQty < 0) {
+      throw new Error(`Stok fisik ${item.name} tidak boleh negatif.`)
+    }
+    if (
+      entry.expectedSystemStock !== undefined &&
+      Math.abs(roundStockQty(item.stock) - roundStockQty(entry.expectedSystemStock)) > 1e-6
+    ) {
+      throw new Error(
+        `Stok ${item.name} berubah selama opname (sebelumnya ${formatQty(entry.expectedSystemStock)}, sekarang ${formatQty(item.stock)}). Muat ulang snapshot opname.`,
+      )
+    }
+    const cleanPhysical = roundStockQty(entry.physicalQty)
+    const delta = roundStockQty(cleanPhysical - item.stock)
+    if (delta === 0) {
+      skippedCount += 1
+      continue
+    }
+    const why = entry.reason.trim()
+    if (why.length < 5) throw new Error(`Alasan selisih untuk ${item.name} minimal 5 karakter.`)
+    planned.push({ item, physicalQty: cleanPhysical, delta, reason: why })
+  }
+
+  if (planned.length > 0) {
+    const newMoves: StockMovement[] = []
+    const newAudits: AuditEntry[] = []
+    const stockMap = new Map(planned.map((p) => [p.item.id, p.physicalQty]))
+    for (const p of planned) {
+      newMoves.push(move(p.item.id, 'ADJ', p.delta, `Opname: ${p.reason}`, { reason: 'opname', referenceId: opnameId }))
+      newAudits.push(
+        makeAudit(
+          'Stok',
+          p.item.id,
+          p.item.name,
+          'Stock opname',
+          `${formatQty(p.item.stock)} ${p.item.unit}`,
+          `${formatQty(p.physicalQty)} ${p.item.unit} (${p.delta > 0 ? '+' : ''}${formatQty(p.delta)}). Alasan: ${p.reason}`,
+        ),
+      )
+    }
+    emit({
+      ...state,
+      inventory: state.inventory.map((i) => (stockMap.has(i.id) ? { ...i, stock: stockMap.get(i.id)! } : i)),
+      movements: [...newMoves, ...state.movements],
+      audit: [...newAudits, ...state.audit],
+    })
+  }
+
+  if (idemKey) rememberKey(stockIdempotency, `opname:${idemKey}`, opnameId)
+  return {
+    opnameId,
+    adjustedCount: planned.length,
+    skippedCount,
+    deltas: planned.map((p) => ({
+      itemId: p.item.id,
+      systemStock: p.item.stock,
+      physicalQty: p.physicalQty,
+      delta: p.delta,
+    })),
+  }
+}
+
+/**
+ * Pembalikan mutasi stok immutable (tidak menghapus histori).
+ * Menolak membalik mutasi yang sama dua kali atau bila menyebabkan stok negatif.
+ */
+export function reverseStockMovement(
+  movementId: string,
+  reason: string,
+  options?: { idempotencyKey?: string },
+): StockMovement {
+  const idemKey = options?.idempotencyKey?.trim()
+  if (idemKey) {
+    const existingId = stockIdempotency.get(`rev:${idemKey}`)
+    const existing = existingId ? state.movements.find((m) => m.id === existingId) : undefined
+    if (existing) return existing
+  }
+  const why = reason.trim()
+  if (why.length < 5) throw new Error('Alasan pembalikan stok minimal 5 karakter.')
+  const original = state.movements.find((m) => m.id === movementId)
+  if (!original) throw new Error('Mutasi stok tidak ditemukan.')
+  if (original.reason === 'reversal') throw new Error('Mutasi pembalikan tidak dapat dibalik ulang.')
+  if (state.movements.some((m) => m.reason === 'reversal' && m.referenceId === movementId)) {
+    throw new Error('Mutasi ini sudah pernah dibalik.')
+  }
+  const item = requireItem(original.itemId)
+  const signedOriginal = original.type === 'OUT' ? -original.qty : original.qty
+  const reverseDelta = roundStockQty(-signedOriginal)
+  const nextStock = roundStockQty(item.stock + reverseDelta)
+  if (nextStock < 0) {
+    throw new Error(`Pembalikan ditolak karena stok ${item.name} akan menjadi negatif (sisa ${formatQty(item.stock)}).`)
+  }
+  const rev = move(item.id, 'ADJ', reverseDelta, `Balik mutasi: ${why}`, {
+    reason: 'reversal',
+    referenceId: movementId,
+  })
+  emit({
+    ...state,
+    inventory: state.inventory.map((i) => (i.id === item.id ? { ...i, stock: nextStock } : i)),
+    movements: [rev, ...state.movements],
+    audit: [
+      makeAudit(
+        'Stok',
+        item.id,
+        item.name,
+        'Pembalikan mutasi stok',
+        `${formatQty(item.stock)} ${item.unit}`,
+        `${formatQty(nextStock)} ${item.unit} (${reverseDelta > 0 ? '+' : ''}${formatQty(reverseDelta)}). Alasan: ${why}`,
+      ),
+      ...state.audit,
+    ],
+  })
+  if (idemKey) rememberKey(stockIdempotency, `rev:${idemKey}`, rev.id)
+  return rev
 }
 
 export function addExpense(description: string, category: string, amount: number, method: PaymentMethod) {
@@ -1307,6 +1645,7 @@ export function correctPayment(orderId: string, paymentId: string, input: Paymen
   const payment = order.payments.find((p) => p.id === paymentId)
   if (!payment) throw new Error('Pembayaran tidak ditemukan.')
   requirePositive(input.amount, 'Nominal')
+  if (!Number.isInteger(input.amount)) throw new Error('Nominal harus bilangan bulat.')
   const when = new Date(input.at)
   if (Number.isNaN(when.getTime())) throw new Error('Tanggal pembayaran tidak valid.')
 

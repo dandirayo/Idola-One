@@ -37,7 +37,7 @@ export function accessibleBusinesses(
 const common = ['/notifications', '/profile']
 
 /** Halaman khusus karyawan. Owner tidak membukanya walau awalan path-nya cocok dengan halaman owner. */
-const employeeOnly = ['/requests/me', '/attendance/me', '/shifts/me']
+const employeeOnly = ['/requests/me', '/requests/new', '/attendance/me', '/shifts/me']
 
 const allowed: Record<string, string[]> = {
   'owner:laundry': [

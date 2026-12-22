@@ -12,22 +12,83 @@ export function serializeState(state: State): string {
   return JSON.stringify({ version: STORAGE_VERSION, state })
 }
 
-/** Menggabungkan data tersimpan ke data contoh. Rusak, versi beda, atau jenis tidak cocok: pakai data contoh. */
+/** Normalisasi non-destruktif untuk data historis dengan field opsional null/hilang tanpa mengubah ID atau nominal sah. */
+function normalizeHydratedState(s: State): State {
+  return {
+    ...s,
+    customers: s.customers.map((c) => ({
+      ...c,
+      name: typeof c.name === 'string' ? c.name : '',
+      phone: typeof c.phone === 'string' ? c.phone : '',
+      active: typeof c.active === 'boolean' ? c.active : true,
+    })),
+    services: s.services.map((sv) => ({
+      ...sv,
+      active: typeof sv.active === 'boolean' ? sv.active : true,
+    })),
+    orders: s.orders.map((o) => {
+      const items = Array.isArray(o.items) ? o.items : []
+      const payments = Array.isArray(o.payments) ? o.payments : []
+      return {
+        ...o,
+        customerName: typeof o.customerName === 'string' ? o.customerName : '',
+        customerPhone: typeof o.customerPhone === 'string' ? o.customerPhone : '',
+        note: typeof o.note === 'string' ? o.note : '',
+        skipMinKg: Boolean(o.skipMinKg),
+        items,
+        payments,
+      }
+    }),
+    cash: s.cash.map((e) => ({
+      ...e,
+      category: typeof e.category === 'string' && e.category ? e.category : 'Lainnya',
+      description: typeof e.description === 'string' ? e.description : '',
+    })),
+    attendance: s.attendance.map((a) => ({
+      ...a,
+      lateMinutes: typeof a.lateMinutes === 'number' && Number.isFinite(a.lateMinutes) ? a.lateMinutes : 0,
+      source: a.source === 'manual' ? 'manual' : 'selfie',
+      note: typeof a.note === 'string' ? a.note : '',
+    })),
+    inventory: s.inventory.map((i) => ({
+      ...i,
+      active: typeof i.active === 'boolean' ? i.active : true,
+    })),
+    movements: s.movements.map((m) => ({
+      ...m,
+      note: typeof m.note === 'string' ? m.note : '',
+    })),
+  }
+}
+
+/** Menggabungkan data tersimpan ke data contoh. Versi v1 dimigrasikan non-destruktif; rusak atau versi lebih baru memakai data contoh. */
 export function hydrateState(raw: string | null, seed: State): State {
   if (!raw) return seed
   try {
     const parsed = JSON.parse(raw) as { version?: number; state?: Record<string, unknown> }
-    if (parsed.version !== STORAGE_VERSION || !parsed.state || typeof parsed.state !== 'object') return seed
+    const version = parsed.version
+    if (
+      typeof version !== 'number' ||
+      !Number.isInteger(version) ||
+      version < 1 ||
+      version > STORAGE_VERSION ||
+      !parsed.state ||
+      typeof parsed.state !== 'object'
+    ) {
+      return seed
+    }
     const merged: Record<string, unknown> = { ...seed }
     for (const key of Object.keys(seed) as (keyof State)[]) {
       const stored = parsed.state[key]
       const base = seed[key]
       if (stored === undefined || stored === null) continue
       if (Array.isArray(base) ? Array.isArray(stored) : typeof stored === 'object' && !Array.isArray(stored)) {
+        // Pada migrasi v1 -> v2, pertahankan layanan tersimpan bila ada, atau pakai katalog v2 bila kosong.
+        if (version === 1 && key === 'services' && Array.isArray(stored) && stored.length === 0) continue
         merged[key] = stored
       }
     }
-    return merged as unknown as State
+    return normalizeHydratedState(merged as unknown as State)
   } catch {
     return seed
   }

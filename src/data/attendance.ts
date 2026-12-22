@@ -1,11 +1,33 @@
-// Jadwal shift mingguan dan absensi selfie.
-// Waktu absen selalu diambil di sini (meniru "waktu server"), bukan dari isian pengguna.
+// Jadwal shift mingguan, absensi selfie lintas hari, idempotensi, dan koreksi absensi beraudit.
+// Waktu absen selalu diambil dari jam sistem (meniru waktu server pada mode pratinjau), bukan isian manual karyawan.
 
-import { dateKey, lateMinutes, validateSlot, weekdayIndex, type ShiftSlot } from '@/lib/shifts'
-import { getState, shiftFor, uid, update, type AttendanceRecord } from './store'
+import {
+  dateKey,
+  isOpenSessionActive,
+  lateMinutes,
+  slotLabel,
+  validateSlot,
+  weekdayIndex,
+  weekdayNames,
+  type ShiftSlot,
+} from '@/lib/shifts'
+import { getState, makeAudit, shiftFor, uid, update, type AttendanceRecord } from './store'
 
 /** Batas ukuran foto (karakter data URL) agar memori tidak membengkak. */
 export const MAX_PHOTO_CHARS = 400_000
+
+const MIN_CORRECTION_REASON = 5
+const MAX_IDEMPOTENCY = 500
+const checkInKeys = new Map<string, string>()
+const checkOutKeys = new Map<string, string>()
+
+function rememberKey(map: Map<string, string>, key: string, id: string) {
+  if (map.size >= MAX_IDEMPOTENCY) {
+    const oldest = map.keys().next().value
+    if (oldest !== undefined) map.delete(oldest)
+  }
+  map.set(key, id)
+}
 
 function validatePhoto(photo: string | undefined | null): string {
   if (!photo || !photo.startsWith('data:image/')) throw new Error('Foto selfie wajib diambil.')
@@ -13,7 +35,7 @@ function validatePhoto(photo: string | undefined | null): string {
   return photo
 }
 
-/** Mengatur shift satu karyawan pada satu hari. Slot null berarti libur. */
+/** Mengatur shift satu karyawan pada satu hari. Slot null berarti libur. Tidak mengubah histori absensi lama. */
 export function setShift(employeeId: string, weekday: number, slot: ShiftSlot | null) {
   const s0 = getState()
   const employee = s0.employees.find((e) => e.id === employeeId)
@@ -23,9 +45,32 @@ export function setShift(employeeId: string, weekday: number, slot: ShiftSlot | 
     const err = validateSlot(slot)
     if (err) throw new Error(err)
   }
+  const prev = s0.shifts.find((r) => r.employeeId === employeeId && r.weekday === weekday)
+  const beforeLabel = slotLabel(prev ? { start: prev.start, end: prev.end, overnight: prev.overnight } : null)
+  const afterLabel = slotLabel(slot)
+
   update((s) => {
     const rest = s.shifts.filter((r) => !(r.employeeId === employeeId && r.weekday === weekday))
-    return { ...s, shifts: slot ? [...rest, { employeeId, weekday, start: slot.start, end: slot.end }] : rest }
+    const nextRow = slot
+      ? {
+          employeeId,
+          weekday,
+          start: slot.start,
+          end: slot.end,
+          ...(slot.overnight ? { overnight: true } : {}),
+        }
+      : null
+    return {
+      ...s,
+      shifts: nextRow ? [...rest, nextRow] : rest,
+      audit:
+        beforeLabel !== afterLabel
+          ? [
+              makeAudit('Shift', `${employeeId}:${weekday}`, `${employee.name} · ${weekdayNames[weekday]}`, 'Ubah jadwal shift', beforeLabel, afterLabel),
+              ...s.audit,
+            ]
+          : s.audit,
+    }
   })
 }
 
@@ -34,36 +79,168 @@ export function todayAttendance(employeeId: string, now: Date = new Date()): Att
   return getState().attendance.find((a) => a.employeeId === employeeId && a.date === key)
 }
 
-/** Absen masuk. Satu kali per hari, wajib foto, keterlambatan dihitung dari jadwal shift. */
-export function checkIn(employeeId: string, photo: string | undefined | null, now: Date = new Date()): AttendanceRecord {
+/**
+ * Mencari sesi absensi aktif karyawan:
+ * 1. Sesi hari ini (jika ada), atau
+ * 2. Sesi terbuka (belum pulang) dari shift lintas hari sebelumnya yang masih dalam batas <= 18 jam.
+ */
+export function activeAttendance(employeeId: string, now: Date = new Date()): AttendanceRecord | undefined {
+  const today = todayAttendance(employeeId, now)
+  if (today) return today
+  return getState().attendance.find(
+    (a) => a.employeeId === employeeId && !a.checkOut && isOpenSessionActive(a.checkIn, now),
+  )
+}
+
+/** Absen masuk. Wajib foto, cegah duplikat/idempotent, keterlambatan dihitung dari jadwal shift aktif. */
+export function checkIn(
+  employeeId: string,
+  photo: string | undefined | null,
+  now: Date = new Date(),
+  options?: { idempotencyKey?: string },
+): AttendanceRecord {
+  const idemKey = options?.idempotencyKey?.trim()
+  if (idemKey) {
+    const existingId = checkInKeys.get(`${employeeId}:${idemKey}`)
+    if (existingId) {
+      const existing = getState().attendance.find((a) => a.id === existingId)
+      if (existing) return existing
+    }
+  }
   const employee = getState().employees.find((e) => e.id === employeeId)
   if (!employee) throw new Error('Karyawan tidak ditemukan.')
   if (!employee.active) throw new Error('Akun karyawan nonaktif.')
   const picture = validatePhoto(photo)
-  if (todayAttendance(employeeId, now)) throw new Error('Kamu sudah absen masuk hari ini.')
 
+  const openSession = activeAttendance(employeeId, now)
+  if (openSession) {
+    if (openSession.date === dateKey(now)) throw new Error('Kamu sudah absen masuk hari ini.')
+    throw new Error('Masih ada sesi absensi sebelumnya yang belum absen pulang.')
+  }
+
+  const slot = shiftFor(employeeId, weekdayIndex(now))
   const record: AttendanceRecord = {
     id: uid('at'),
     employeeId,
     date: dateKey(now),
     checkIn: now.toISOString(),
-    lateMinutes: lateMinutes(shiftFor(employeeId, weekdayIndex(now)), now),
+    lateMinutes: lateMinutes(slot, now),
     photoIn: picture,
     source: 'selfie',
-    note: shiftFor(employeeId, weekdayIndex(now)) ? '' : 'Di luar jadwal (libur)',
+    note: slot ? '' : 'Di luar jadwal (libur)',
   }
-  update((s) => ({ ...s, attendance: [record, ...s.attendance] }))
+  update((s) => ({
+    ...s,
+    attendance: [record, ...s.attendance],
+    audit: [
+      makeAudit('Absensi', record.id, `${employee.name} · ${record.date}`, 'Absen masuk', '-', record.lateMinutes > 0 ? `Terlambat ${record.lateMinutes} mnt` : 'Tepat waktu'),
+      ...s.audit,
+    ],
+  }))
+  if (idemKey) rememberKey(checkInKeys, `${employeeId}:${idemKey}`, record.id)
   return record
 }
 
-/** Absen pulang. Harus sudah absen masuk, belum absen pulang, dan setelah jam masuk. */
-export function checkOut(employeeId: string, photo: string | undefined | null, now: Date = new Date()): AttendanceRecord {
+/** Absen pulang. Mendukung shift normal dan shift lintas tengah malam (<= 18 jam). */
+export function checkOut(
+  employeeId: string,
+  photo: string | undefined | null,
+  now: Date = new Date(),
+  options?: { idempotencyKey?: string },
+): AttendanceRecord {
+  const idemKey = options?.idempotencyKey?.trim()
+  if (idemKey) {
+    const existingId = checkOutKeys.get(`${employeeId}:${idemKey}`)
+    if (existingId) {
+      const existing = getState().attendance.find((a) => a.id === existingId && Boolean(a.checkOut))
+      if (existing) return existing
+    }
+  }
   const picture = validatePhoto(photo)
-  const rec = todayAttendance(employeeId, now)
+  const rec = activeAttendance(employeeId, now)
   if (!rec) throw new Error('Kamu belum absen masuk hari ini.')
   if (rec.checkOut) throw new Error('Kamu sudah absen pulang hari ini.')
   if (now.getTime() < new Date(rec.checkIn).getTime()) throw new Error('Jam pulang tidak boleh sebelum jam masuk.')
+
+  const employee = getState().employees.find((e) => e.id === employeeId)
   const next: AttendanceRecord = { ...rec, checkOut: now.toISOString(), photoOut: picture }
-  update((s) => ({ ...s, attendance: s.attendance.map((a) => (a.id === rec.id ? next : a)) }))
+  update((s) => ({
+    ...s,
+    attendance: s.attendance.map((a) => (a.id === rec.id ? next : a)),
+    audit: [
+      makeAudit('Absensi', rec.id, `${employee?.name ?? employeeId} · ${rec.date}`, 'Absen pulang', 'Sedang bekerja', 'Selesai'),
+      ...s.audit,
+    ],
+  }))
+  if (idemKey) rememberKey(checkOutKeys, `${employeeId}:${idemKey}`, next.id)
   return next
+}
+
+export interface AttendanceCorrectionInput {
+  checkIn?: string // ISO
+  checkOut?: string | null // ISO atau null (biarkan belum pulang)
+  note?: string
+}
+
+/**
+ * Koreksi absensi oleh Owner (bukan hapus). Mempertahankan ID & foto lama,
+ * memvalidasi urutan jam masuk/pulang, dan mencatat nilai sebelum/sesudah di Audit.
+ */
+export function correctAttendance(
+  id: string,
+  patch: AttendanceCorrectionInput,
+  reason: string,
+): AttendanceRecord {
+  const why = reason.trim()
+  if (why.length < MIN_CORRECTION_REASON) {
+    throw new Error(`Alasan koreksi wajib diisi, minimal ${MIN_CORRECTION_REASON} karakter.`)
+  }
+  const current = getState().attendance.find((a) => a.id === id)
+  if (!current) throw new Error('Catatan absensi tidak ditemukan.')
+
+  const nextCheckIn = patch.checkIn !== undefined ? patch.checkIn : current.checkIn
+  const inDate = new Date(nextCheckIn)
+  if (Number.isNaN(inDate.getTime())) throw new Error('Jam masuk tidak valid.')
+
+  const nextCheckOut =
+    patch.checkOut === undefined
+      ? current.checkOut
+      : patch.checkOut === null || patch.checkOut === ''
+        ? undefined
+        : patch.checkOut
+  if (nextCheckOut !== undefined) {
+    const outDate = new Date(nextCheckOut)
+    if (Number.isNaN(outDate.getTime())) throw new Error('Jam pulang tidak valid.')
+    if (outDate.getTime() < inDate.getTime()) throw new Error('Jam pulang tidak boleh sebelum jam masuk.')
+  }
+
+  const checkInChanged = new Date(nextCheckIn).toISOString() !== new Date(current.checkIn).toISOString()
+  const nextLate = checkInChanged
+    ? lateMinutes(shiftFor(current.employeeId, weekdayIndex(inDate)), inDate)
+    : current.lateMinutes
+
+  const nextNote = patch.note !== undefined ? patch.note.trim() : current.note
+  const updated: AttendanceRecord = {
+    ...current,
+    checkIn: inDate.toISOString(),
+    ...(nextCheckOut !== undefined ? { checkOut: new Date(nextCheckOut).toISOString() } : { checkOut: undefined }),
+    lateMinutes: nextLate,
+    note: nextNote,
+    corrected: true,
+    correctedReason: why,
+  }
+
+  const empName = getState().employees.find((e) => e.id === current.employeeId)?.name ?? current.employeeId
+  const fmt = (a: AttendanceRecord) =>
+    `${a.checkIn} s/d ${a.checkOut ?? '-'} · telat ${a.lateMinutes} mnt${a.note ? ` · ${a.note}` : ''}`
+
+  update((s) => ({
+    ...s,
+    attendance: s.attendance.map((a) => (a.id === id ? updated : a)),
+    audit: [
+      makeAudit('Absensi', id, `${empName} · ${current.date}`, 'Koreksi absensi', fmt(current), `${fmt(updated)}. Alasan: ${why}`),
+      ...s.audit,
+    ],
+  }))
+  return updated
 }

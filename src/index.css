@@ -97,6 +97,14 @@ body {
     padding: 2mm 3mm;
   }
 
+  .receipt-print[data-paper='58'] {
+    max-width: 58mm;
+  }
+
+  .receipt-print[data-paper='80'] {
+    max-width: 80mm;
+  }
+
   /* Nota + Label sekali cetak: dokumen berikutnya mulai di halaman (potongan) baru. */
   .receipt-page + .receipt-page {
     break-before: page;

@@ -1,5 +1,5 @@
 import { ArrowLeft, MessageCircle, Printer } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { DeleteButton } from '@/components/ConfirmDialog'
 import { deleteOrder, updateOrderInfo } from '@/data/admin'
@@ -7,6 +7,8 @@ import { KiloEditor } from '@/components/KiloEditor'
 import { OrderIncentives } from '@/components/OrderIncentives'
 import { PaymentHistory } from '@/components/PaymentHistory'
 import { PrintDialog } from '@/components/PrintDialog'
+import { buildLaundryAppPreviewLines, encodeDocumentEscPos } from '@/lib/escpos'
+import { loadPrinterConfig } from '@/lib/printer'
 import { whatsappUrl } from '@/lib/reports'
 import { buildDocument, docKindLabel, type DocKind } from '@/lib/receipt'
 import { Card, inputClass, orderStatusTone, paymentTone, primaryButton, SectionTitle, StatusChip } from '@/components/ui'
@@ -62,6 +64,9 @@ export function OrderDetailPage() {
   const [amount, setAmount] = useState('')
   const [method, setMethod] = useState<PaymentMethod>('cash')
   const [error, setError] = useState<string | null>(null)
+  const [statusError, setStatusError] = useState<string | null>(null)
+  const [paySubmitting, setPaySubmitting] = useState(false)
+  const paySubmittingRef = useRef(false)
 
   if (!order) {
     return (
@@ -84,24 +89,41 @@ export function OrderDetailPage() {
 
   function changeStatus(status: OrderStatus) {
     if (!order) return
-    if (status === 'cancelled' && !window.confirm('Batalkan pesanan ini?')) return
-    setOrderStatus(order.id, status)
-    // Tanda terima pengambilan langsung ditawarkan saat pesanan diambil.
-    if (status === 'picked_up') setPrintKinds(['pickup'])
+    setStatusError(null)
+    if (status === 'cancelled') {
+      const msg =
+        order.paid > 0
+          ? `Pesanan ini sudah menerima pembayaran ${formatRupiah(order.paid)}. Membatalkan status tidak otomatis membalik buku kas. Gunakan Hapus Pesanan atau Batalkan Pembayaran (Owner) jika dana dikembalikan. Tetap batalkan pesanan?`
+          : 'Batalkan pesanan ini?'
+      if (!window.confirm(msg)) return
+    }
+    try {
+      setOrderStatus(order.id, status)
+      // Tanda terima pengambilan langsung ditawarkan saat pesanan diambil.
+      if (status === 'picked_up') setPrintKinds(['pickup'])
+    } catch (err) {
+      setStatusError(err instanceof Error ? err.message : 'Gagal mengubah status pesanan.')
+    }
   }
 
   function submitPayment(e: FormEvent) {
     e.preventDefault()
-    if (!order) return
+    if (!order || paySubmittingRef.current) return
+    paySubmittingRef.current = true
+    setPaySubmitting(true)
     setError(null)
     try {
       const value = Number(amount.replace(/\./g, '').replace(',', '.'))
-      addPayment(order.id, value, method)
+      const idemKey = `pay-${order.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+      addPayment(order.id, value, method, { idempotencyKey: idemKey })
       setAmount('')
       // Pelunasan setelah barang diambil: tawarkan Nota Lunas.
       if (order.status === 'picked_up' && value >= order.total - order.paid) setPrintKinds(['receipt'])
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mencatat pembayaran.')
+    } finally {
+      paySubmittingRef.current = false
+      setPaySubmitting(false)
     }
   }
 
@@ -272,8 +294,8 @@ export function OrderDetailPage() {
                   ))}
                 </select>
                 <div className="flex gap-2">
-                  <button type="submit" className={`${primaryButton} flex-1`}>
-                    Catat
+                  <button type="submit" disabled={paySubmitting} className={`${primaryButton} flex-1`}>
+                    {paySubmitting ? 'Menyimpan...' : 'Catat'}
                   </button>
                   <button
                     type="button"
@@ -313,6 +335,11 @@ export function OrderDetailPage() {
                   </button>
                 ))}
               </div>
+            )}
+            {statusError && (
+              <p role="alert" className="mt-2 text-sm font-medium text-danger">
+                {statusError}
+              </p>
             )}
             {order.status === 'ready' && (
               <a
@@ -377,7 +404,21 @@ export function OrderDetailPage() {
       {printKinds && (
         <PrintDialog
           title={`${printKinds.map((k) => docKindLabel[k]).join(' + ')} · ${order.number}`}
-          build={(w) => printKinds.map((k) => ({ title: docKindLabel[k], lines: buildDocument(k, order, { ...shop, paperWidth: w }) }))}
+          jobContextId={order.number}
+          requireLaundryContext
+          build={(w) => {
+            const cfg = loadPrinterConfig()
+            const shopForWidth = { ...shop, paperWidth: w }
+            return printKinds.map((k) => ({
+              kind: k,
+              title: docKindLabel[k],
+              lines:
+                cfg.receiptFormat === 'laundryapp'
+                  ? buildLaundryAppPreviewLines(k, order, shopForWidth, cfg.includeLogo)
+                  : buildDocument(k, order, shopForWidth),
+              buildEscPos: (logoRaster) => encodeDocumentEscPos(k, order, shopForWidth, { logoRaster }),
+            }))
+          }}
           paperWidth={shop.paperWidth}
           onClose={() => setPrintKinds(null)}
         />

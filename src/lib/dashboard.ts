@@ -24,7 +24,7 @@ export function weeklyOrderCounts(orders: OrderLike[], now: Date = new Date()): 
   return dayLabels.map((day, i) => {
     const start = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i)
     const end = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i + 1)
-    const count = orders.filter((o) => inRange(o.createdAt, { from: start, to: end })).length
+    const count = orders.filter((o) => o.status !== 'cancelled' && inRange(o.createdAt, { from: start, to: end })).length
     return { day, count }
   })
 }
@@ -53,11 +53,11 @@ export function computeKpis(orders: OrderLike[], cash: CashEntry[], stock: Stock
   const open = orders.filter((o) => o.status !== 'cancelled')
   const unpaid = open.filter((o) => o.total - o.paid > 0)
   return {
-    ordersToday: orders.filter((o) => inRange(o.createdAt, today)).length,
+    ordersToday: open.filter((o) => inRange(o.createdAt, today)).length,
     newOrders: orders.filter((o) => o.status === 'received').length,
     incomeThisMonth: summarize(cash.filter((e) => inRange(e.at, month))).in,
     unpaidCount: unpaid.length,
-    unpaidTotal: unpaid.reduce((sum, o) => sum + (o.total - o.paid), 0),
+    unpaidTotal: unpaid.reduce((sum, o) => sum + Math.max(0, o.total - o.paid), 0),
     lowStock: stock.filter((i) => i.stock <= i.min).length,
   }
 }

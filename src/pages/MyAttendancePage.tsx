@@ -1,22 +1,25 @@
-import { LogIn, LogOut } from 'lucide-react'
-import { useState } from 'react'
+import { FilePlus2, LogIn, LogOut } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { SelfieCapture } from '@/components/SelfieCapture'
 import { Card, StatusChip } from '@/components/ui'
-import { checkIn, checkOut } from '@/data/attendance'
+import { activeAttendance, checkIn, checkOut } from '@/data/attendance'
 import { useStore } from '@/data/store'
+import { classifyAttendanceRecord, sessionStatusLabel } from '@/lib/attendance-summary'
 import { useAuth } from '@/lib/auth'
-import { dateKey, slotLabel, weekdayIndex } from '@/lib/shifts'
+import { formatDuration, slotLabel, weekdayIndex, workDurationMinutes } from '@/lib/shifts'
 
 const time = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' })
 const day = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })
 
 export function MyAttendancePage() {
-  const { session } = useAuth()
+  const { session, business } = useAuth()
   const attendance = useStore((s) => s.attendance)
   const shifts = useStore((s) => s.shifts)
   const [mode, setMode] = useState<'in' | 'out' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
+  const submittingRef = useRef(false)
 
   const employeeId = session?.employeeId
   if (!session || !employeeId) {
@@ -28,33 +31,55 @@ export function MyAttendancePage() {
   }
 
   const now = new Date()
-  const today = attendance.find((a) => a.employeeId === employeeId && a.date === dateKey(now))
+  const active = activeAttendance(employeeId, now)
+  const classified = active ? classifyAttendanceRecord(active, now) : null
   const slot = shifts.find((r) => r.employeeId === employeeId && r.weekday === weekdayIndex(now))
-  const history = attendance.filter((a) => a.employeeId === employeeId).sort((a, b) => b.checkIn.localeCompare(a.checkIn)).slice(0, 7)
+  const history = attendance
+    .filter((a) => a.employeeId === employeeId)
+    .sort((a, b) => b.checkIn.localeCompare(a.checkIn))
+    .slice(0, 7)
+
+  const liveDuration = active
+    ? workDurationMinutes(active.checkIn, active.checkOut ?? now.toISOString())
+    : null
 
   function onCapture(photo: string) {
+    if (submittingRef.current) return
+    submittingRef.current = true
     setError(null)
     setDone(null)
+    const idemKey = `att-${mode}-${employeeId}-${Date.now()}`
     try {
       if (mode === 'in') {
-        const rec = checkIn(employeeId!, photo)
+        const rec = checkIn(employeeId!, photo, new Date(), { idempotencyKey: idemKey })
         setDone(rec.lateMinutes > 0 ? `Absen masuk tercatat. Terlambat ${rec.lateMinutes} menit.` : 'Absen masuk tercatat. Tepat waktu.')
       } else if (mode === 'out') {
-        checkOut(employeeId!, photo)
-        setDone('Absen pulang tercatat. Terima kasih.')
+        const out = checkOut(employeeId!, photo, new Date(), { idempotencyKey: idemKey })
+        const dur = formatDuration(workDurationMinutes(out.checkIn, out.checkOut))
+        setDone(`Absen pulang tercatat. Durasi kerja: ${dur}. Terima kasih.`)
       }
       setMode(null)
     } catch (err) {
       setMode(null)
       setError(err instanceof Error ? err.message : 'Gagal mencatat absensi.')
+    } finally {
+      submittingRef.current = false
     }
   }
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold sm:text-3xl">Absensi</h1>
-        <p className="mt-1 text-base text-muted">{day.format(now)}</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold sm:text-3xl">Absensi</h1>
+          <p className="mt-1 text-base text-muted">
+            {session.name}{business ? ` · ${business.name}` : ''} · {day.format(now)}
+          </p>
+        </div>
+        <Link to="/requests/new" className="btn btn-secondary btn-sm">
+          <FilePlus2 className="size-4" aria-hidden />
+          Ajukan Izin / Lupa Absen
+        </Link>
       </div>
 
       <Card>
@@ -63,39 +88,42 @@ export function MyAttendancePage() {
             <p className="text-sm font-semibold text-muted">Jadwal hari ini</p>
             <p className="text-xl font-bold">{slotLabel(slot)}</p>
           </div>
-          {today ? (
-            today.checkOut ? (
-              <StatusChip label="Selesai hari ini" tone="cream" />
+          <div className="flex flex-wrap gap-1.5">
+            {classified ? (
+              <StatusChip
+                label={sessionStatusLabel[classified.sessionStatus]}
+                tone={classified.sessionStatus === 'CHECKED_IN' ? 'lime' : classified.sessionStatus === 'INCOMPLETE' ? 'peach' : 'cream'}
+              />
             ) : (
-              <StatusChip label="Sedang bekerja" tone="lime" />
-            )
-          ) : (
-            <StatusChip label="Belum absen" tone="peach" />
-          )}
-        </div>
-
-        <dl className="mt-4 grid grid-cols-2 gap-3">
-          <div className="rounded-2xl bg-canvas p-4">
-            <dt className="text-sm font-semibold text-muted">Masuk</dt>
-            <dd className="mt-1 text-3xl font-bold tabular-nums">{today ? time.format(new Date(today.checkIn)) : '--:--'}</dd>
-            {today && today.lateMinutes > 0 && (
-              <dd className="mt-1.5">
-                <StatusChip label={`Terlambat ${today.lateMinutes} mnt`} tone="peach" />
-              </dd>
+              <StatusChip label="Belum absen" tone="peach" />
+            )}
+            {active && active.lateMinutes > 0 && (
+              <StatusChip label={`Terlambat ${active.lateMinutes} mnt`} tone="peach" />
             )}
           </div>
-          <div className="rounded-2xl bg-canvas p-4">
-            <dt className="text-sm font-semibold text-muted">Pulang</dt>
-            <dd className="mt-1 text-3xl font-bold tabular-nums">{today?.checkOut ? time.format(new Date(today.checkOut)) : '--:--'}</dd>
+        </div>
+
+        <dl className="mt-4 grid grid-cols-3 gap-3">
+          <div className="rounded-2xl bg-canvas p-3 sm:p-4">
+            <dt className="text-xs font-semibold text-muted sm:text-sm">Masuk</dt>
+            <dd className="mt-1 text-2xl font-bold tabular-nums sm:text-3xl">{active ? time.format(new Date(active.checkIn)) : '--:--'}</dd>
+          </div>
+          <div className="rounded-2xl bg-canvas p-3 sm:p-4">
+            <dt className="text-xs font-semibold text-muted sm:text-sm">Pulang</dt>
+            <dd className="mt-1 text-2xl font-bold tabular-nums sm:text-3xl">{active?.checkOut ? time.format(new Date(active.checkOut)) : '--:--'}</dd>
+          </div>
+          <div className="rounded-2xl bg-canvas p-3 sm:p-4">
+            <dt className="text-xs font-semibold text-muted sm:text-sm">Durasi</dt>
+            <dd className="mt-1 text-xl font-bold tabular-nums sm:text-2xl">{formatDuration(liveDuration)}</dd>
           </div>
         </dl>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <button type="button" disabled={!!today} onClick={() => setMode('in')} className="btn btn-primary btn-lg w-full">
+          <button type="button" disabled={!!active} onClick={() => setMode('in')} className="btn btn-primary btn-lg w-full">
             <LogIn className="size-5" aria-hidden />
             Absen Masuk
           </button>
-          <button type="button" disabled={!today || !!today.checkOut} onClick={() => setMode('out')} className="btn btn-accent btn-lg w-full">
+          <button type="button" disabled={!active || !!active.checkOut} onClick={() => setMode('out')} className="btn btn-accent btn-lg w-full">
             <LogOut className="size-5" aria-hidden />
             Absen Pulang
           </button>
@@ -112,7 +140,7 @@ export function MyAttendancePage() {
           </p>
         )}
         <p className="mt-4 text-sm text-muted">
-          Waktu absen dicatat oleh sistem. Lupa absen? Ajukan lewat Pengajuan Saya, jenis Lupa Absen.
+          Waktu absen dicatat oleh sistem. Lupa absen atau ingin izin? Gunakan tombol Ajukan Izin / Lupa Absen di atas.
         </p>
       </Card>
 
@@ -126,18 +154,30 @@ export function MyAttendancePage() {
           </Card>
         ) : (
           <ul className="space-y-2">
-            {history.map((a) => (
-              <li key={a.id} className="flex items-center justify-between gap-3 rounded-2xl bg-surface p-3 text-sm shadow-card">
-                <span>
-                  <span className="font-semibold">{a.date}</span>
-                  <span className="block text-xs text-muted">
-                    {time.format(new Date(a.checkIn))} – {a.checkOut ? time.format(new Date(a.checkOut)) : 'belum pulang'}
-                    {a.source === 'manual' ? ' · manual' : ''}
+            {history.map((a) => {
+              const info = classifyAttendanceRecord(a, now)
+              return (
+                <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface p-3 text-sm shadow-card">
+                  <span>
+                    <span className="font-semibold">{a.date}</span>
+                    <span className="block text-xs text-muted">
+                      {time.format(new Date(a.checkIn))} – {a.checkOut ? time.format(new Date(a.checkOut)) : 'belum pulang'}
+                      {' · '}{formatDuration(info.durationMinutes)}
+                      {a.source === 'manual' ? ' · manual' : ''}
+                      {info.corrected ? ' · dikoreksi' : ''}
+                    </span>
                   </span>
-                </span>
-                {a.lateMinutes > 0 ? <StatusChip label={`Terlambat ${a.lateMinutes} mnt`} tone="peach" /> : <StatusChip label="Tepat waktu" tone="lime" />}
-              </li>
-            ))}
+                  <div className="flex flex-wrap gap-1.5">
+                    {info.sessionStatus === 'INCOMPLETE' && <StatusChip label="Belum lengkap" tone="peach" />}
+                    {a.lateMinutes > 0 ? (
+                      <StatusChip label={`Terlambat ${a.lateMinutes} mnt`} tone="peach" />
+                    ) : (
+                      <StatusChip label="Tepat waktu" tone="lime" />
+                    )}
+                  </div>
+                </li>
+              )
+            })}
           </ul>
         )}
       </section>

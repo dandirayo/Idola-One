@@ -5,6 +5,7 @@
 //  4. Data master yang sudah dipakai data lain tidak dihapus; alasannya dijelaskan.
 
 import { formatRupiah } from '@/lib/format'
+import { validateConversion } from '@/lib/inventory'
 import { paymentMethodLabel } from '@/lib/orders'
 import { applyWithTrash } from './trash'
 import { getState, makeAudit, requirePositive, uid, update, type AuditEntry, type Expense, type State } from './store'
@@ -123,30 +124,62 @@ function validateStockItem(name: string, unit: string, min: number) {
   return { name: n, unit: u, min }
 }
 
-export function addInventoryItem(name: string, unit: string, min: number): string {
+export interface InventoryItemExtras {
+  category?: string
+  purchaseUnit?: string
+  conversionFactor?: number
+}
+
+export function addInventoryItem(
+  name: string,
+  unit: string,
+  min: number,
+  extras?: InventoryItemExtras,
+): string {
   const v = validateStockItem(name, unit, min)
   if (getState().inventory.some((i) => i.name.toLowerCase() === v.name.toLowerCase())) {
     throw new Error('Nama barang sudah ada.')
   }
+  const cat = extras?.category?.trim()
+  const conv = validateConversion(extras?.purchaseUnit, extras?.conversionFactor)
   const id = uid('i')
   update((s) => ({
     ...s,
-    inventory: [...s.inventory, { id, ...v, stock: 0 }],
-    audit: [audit('Stok', id, v.name, 'Tambah barang', '-', `${v.unit} · minimum ${v.min}`), ...s.audit],
+    inventory: [
+      ...s.inventory,
+      { id, ...v, stock: 0, active: true, ...(cat ? { category: cat } : {}), ...conv },
+    ],
+    audit: [audit('Stok', id, v.name, 'Tambah barang', '-', `${v.unit} · minimum ${v.min}${cat ? ` · ${cat}` : ''}`), ...s.audit],
   }))
   return id
 }
 
-export function updateInventoryItem(id: string, name: string, unit: string, min: number) {
+export function updateInventoryItem(
+  id: string,
+  name: string,
+  unit: string,
+  min: number,
+  extras?: InventoryItemExtras,
+) {
   const item = getState().inventory.find((i) => i.id === id)
   if (!item) throw new Error('Barang tidak ditemukan.')
   const v = validateStockItem(name, unit, min)
   if (getState().inventory.some((i) => i.id !== id && i.name.toLowerCase() === v.name.toLowerCase())) {
     throw new Error('Nama barang sudah ada.')
   }
+  const conv = extras !== undefined ? validateConversion(extras.purchaseUnit, extras.conversionFactor) : undefined
+  const cat = extras !== undefined ? extras.category?.trim() : undefined
   update((s) => ({
     ...s,
-    inventory: s.inventory.map((i) => (i.id === id ? { ...i, ...v } : i)),
+    inventory: s.inventory.map((i) => {
+      if (i.id !== id) return i
+      if (extras === undefined) return { ...i, ...v }
+      const { category: _c, purchaseUnit: _pu, conversionFactor: _cf, ...rest } = i
+      void _c
+      void _pu
+      void _cf
+      return { ...rest, ...v, ...(cat ? { category: cat } : {}), ...conv }
+    }),
     audit: [
       audit('Stok', id, v.name, 'Ubah barang', `${item.name} · ${item.unit} · min ${item.min}`, `${v.name} · ${v.unit} · min ${v.min}`),
       ...s.audit,
