@@ -18,8 +18,9 @@ RUN npm run build
 FROM nginx:1.27-alpine AS runtime
 
 # Konfigurasi nginx non-root pada port 8080 (internal container, tidak diekspos langsung ke publik)
-RUN mkdir -p /var/cache/nginx /var/run/nginx && \
-    chown -R nginx:nginx /var/cache/nginx /var/run/nginx /usr/share/nginx/html /etc/nginx/conf.d
+RUN sed -i 's|/run/nginx.pid|/tmp/nginx.pid|g; /^user /d' /etc/nginx/nginx.conf && \
+    mkdir -p /var/cache/nginx && \
+    chown -R nginx:nginx /var/cache/nginx /usr/share/nginx/html /etc/nginx/conf.d
 
 COPY --from=builder --chown=nginx:nginx /app/dist /usr/share/nginx/html
 
