@@ -103,7 +103,7 @@ export function StatCard({
   return (
     <Card variant={hero ? 'dark' : 'default'} className={`flex flex-col justify-center ${hero ? 'p-5' : 'p-4'} ${className}`}>
       <p className={`text-xs font-semibold ${hero ? 'stat-label' : 'text-muted'}`}>{label}</p>
-      <p className={`mt-1 font-bold leading-tight ${hero ? 'text-3xl' : 'text-xl'}`}>{value}</p>
+      <p className={`mt-1 font-bold leading-tight tabular-nums ${hero ? 'text-3xl' : 'text-xl'}`}>{value}</p>
       {hint && <p className={`mt-1 text-xs ${hero ? 'text-white/65' : 'text-muted'}`}>{hint}</p>}
     </Card>
   )

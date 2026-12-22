@@ -1,0 +1,34 @@
+-- =============================================================================
+-- Idola One — Least-Privilege PostgreSQL Role Separation Template
+-- =============================================================================
+-- TEMPLATE ONLY — JANGAN jalankan pada database production tanpa persetujuan.
+-- Ganti seluruh placeholder 'REPLACE_WITH_STRONG_PASSWORD_*' sebelum eksekusi
+-- pada database lokal/staging terisolasi.
+-- =============================================================================
+
+-- 1. Runtime aplikasi: hanya DML (SELECT, INSERT, UPDATE, DELETE terbatas), tanpa DDL
+CREATE ROLE idola_app LOGIN PASSWORD 'REPLACE_WITH_STRONG_PASSWORD_APP' NOSUPERUSER NOCREATEDB NOCREATEROLE;
+
+-- 2. Role migrasi: hanya dipakai saat jendela migrasi schema yang disetujui
+CREATE ROLE idola_migrate LOGIN PASSWORD 'REPLACE_WITH_STRONG_PASSWORD_MIGRATE' NOSUPERUSER NOCREATEDB NOCREATEROLE;
+
+-- 3. Role backup: read-only penuh untuk pg_dump konsisten
+CREATE ROLE idola_backup LOGIN PASSWORD 'REPLACE_WITH_STRONG_PASSWORD_BACKUP' NOSUPERUSER NOCREATEDB NOCREATEROLE;
+
+-- 4. Role monitoring: hanya membaca statistik kesehatan sistem
+CREATE ROLE idola_monitor LOGIN PASSWORD 'REPLACE_WITH_STRONG_PASSWORD_MONITOR' NOSUPERUSER NOCREATEDB NOCREATEROLE;
+GRANT pg_monitor TO idola_monitor;
+
+-- 5. Role reporting read-only (opsional untuk analitik/audit)
+CREATE ROLE idola_readonly LOGIN PASSWORD 'REPLACE_WITH_STRONG_PASSWORD_READONLY' NOSUPERUSER NOCREATEDB NOCREATEROLE;
+
+-- Pemberian hak pada schema public (setelah database idola_one dibuat):
+-- REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+-- GRANT USAGE ON SCHEMA public TO idola_app, idola_backup, idola_readonly;
+-- GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO idola_app;
+-- GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO idola_app;
+-- GRANT SELECT ON ALL TABLES IN SCHEMA public TO idola_backup, idola_readonly;
+-- ALTER DEFAULT PRIVILEGES FOR ROLE idola_migrate IN SCHEMA public
+--   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO idola_app;
+-- ALTER DEFAULT PRIVILEGES FOR ROLE idola_migrate IN SCHEMA public
+--   GRANT SELECT ON TABLES TO idola_backup, idola_readonly;

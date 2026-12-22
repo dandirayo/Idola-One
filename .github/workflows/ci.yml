@@ -8,16 +8,28 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npm test
-      - run: npm run build
+      - name: Install dependencies (frozen lockfile)
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Unit, Regression & Security Tests
+        run: npm test
+      - name: Type Check & Production Build
+        run: npm run build
+      - name: Dependency Security Advisory Check
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true

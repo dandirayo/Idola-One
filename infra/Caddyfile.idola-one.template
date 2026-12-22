@@ -1,0 +1,54 @@
+# =============================================================================
+# Idola One — Per-Project Caddy Virtual Host Template
+# =============================================================================
+# Simpan sebagai file terpisah (misal /etc/caddy/sites/idola-one.caddy) dan
+# impor dari Caddyfile utama agar tidak menimpa konfigurasi website lain di VPS.
+# Ganti {$IDOLA_DOMAIN} dengan domain target (misal idola-one.my.id).
+# =============================================================================
+
+{$IDOLA_DOMAIN:idola-one.example.com} {
+	encode zstd gzip
+
+	# Security Headers (bertahap & kompatibel dengan PWA, kamera selfie, dan Web Bluetooth)
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(self), bluetooth=(self), geolocation=(), microphone=(), payment=()"
+		# CSP bertahap (Report-Only terlebih dahulu di staging sebelum enforce):
+		Content-Security-Policy-Report-Only "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+
+	# Health endpoint publik (tidak membocorkan detail internal/secret)
+	handle /health {
+		reverse_proxy 127.0.0.1:4180
+	}
+
+	# Routing API backend (aktif setelah Backend Fastify berjalan di port 4100)
+	# handle /api/* {
+	# 	request_body {
+	# 		max_size 6MB
+	# 	}
+	# 	reverse_proxy 127.0.0.1:4100 {
+	# 		transport http {
+	# 			read_timeout 30s
+	# 			write_timeout 30s
+	# 		}
+	# 	}
+	# }
+
+	# Frontend static / SPA
+	handle {
+		reverse_proxy 127.0.0.1:4180
+	}
+
+	log {
+		output file /var/log/idola-one/caddy-access.log {
+			roll_size 10mb
+			roll_keep 5
+			roll_keep_for 336h
+		}
+		format json
+	}
+}

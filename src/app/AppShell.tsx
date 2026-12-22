@@ -1,8 +1,9 @@
 import { LogOut, Search, X } from 'lucide-react'
 import { BottomNav } from '@/components/BottomNav'
 import { LogoMark } from '@/components/LogoMark'
+import { OfflineBanner } from '@/components/OfflineBanner'
 import { concept, routeIcons } from '@/lib/icons'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useStore } from '@/data/store'
 import { accessibleBusinesses, canOpen, navFor, type BusinessKind, type Role } from '@/lib/access'
@@ -113,6 +114,15 @@ export function AppShell() {
   const location = useLocation()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open])
   const [barClosed, setBarClosed] = useState(() => {
     try {
       return sessionStorage.getItem('idola-one:preview-bar') === 'closed'
@@ -173,6 +183,12 @@ export function AppShell() {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-[1600px] flex-col px-4 pb-28 sm:px-5 sm:pb-28 lg:pb-5">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-sidebar focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+      >
+        Lewati ke konten utama
+      </a>
       {/* HP dan tablet: keterangan pratinjau satu baris di atas top bar. Desktop: ringkas di dalam top bar. */}
       {!barClosed && (
         <div role="note" className="mt-3 flex items-center gap-2 rounded-2xl bg-sidebar py-0.5 pl-4 pr-0.5 text-xs font-semibold text-white print:hidden lg:hidden">
@@ -279,7 +295,10 @@ export function AppShell() {
           </div>
         )}
 
-        <main className="min-w-0 flex-1">{allowed ? <Outlet /> : <AccessDeniedPage kind={business.kind} />}</main>
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
+          <OfflineBanner />
+          {allowed ? <Outlet /> : <AccessDeniedPage kind={business.kind} />}
+        </main>
       </div>
       <BottomNav role={session.role} kind={business.kind} onMore={() => setOpen(true)} />
     </div>

@@ -1,81 +1,96 @@
+import { lazy, Suspense, type ComponentType, type ReactElement } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router'
 import { AppShell } from '@/app/AppShell'
-import { AttendancePage } from '@/pages/AttendancePage'
-import { AuditPage } from '@/pages/AuditPage'
-import { BackupPage } from '@/pages/BackupPage'
-import { ProfilePage } from '@/pages/ProfilePage'
-import { TrashPage } from '@/pages/TrashPage'
-import { BusinessManagePage } from '@/pages/BusinessManagePage'
-import { BusinessSelectorPage } from '@/pages/BusinessSelectorPage'
-import { CashbookPage } from '@/pages/CashbookPage'
-import { CustomerDetailPage } from '@/pages/CustomerDetailPage'
-import { CustomersPage } from '@/pages/CustomersPage'
-import { DashboardRoute } from '@/pages/DashboardRoute'
-import { EmployeesPage } from '@/pages/EmployeesPage'
-import { InventoryPage } from '@/pages/InventoryPage'
-import { LoginPage } from '@/pages/LoginPage'
-import { MyAttendancePage } from '@/pages/MyAttendancePage'
-import { MyRequestsPage } from '@/pages/MyRequestsPage'
-import { MyShiftsPage } from '@/pages/MyShiftsPage'
-import { NotFoundPage } from '@/pages/NotFoundPage'
-import { NotificationsPage } from '@/pages/NotificationsPage'
-import { OrderDetailPage } from '@/pages/OrderDetailPage'
-import { OrderNewPage } from '@/pages/OrderNewPage'
-import { OrdersPage } from '@/pages/OrdersPage'
-import { PayrollPage } from '@/pages/PayrollPage'
-import { PaymentReportPage } from '@/pages/PaymentReportPage'
-import { PosCashierPage } from '@/pages/PosCashierPage'
-import { PosHomePage } from '@/pages/PosHomePage'
-import { PosProductsPage } from '@/pages/PosProductsPage'
-import { ProjectsPage } from '@/pages/ProjectsPage'
-import { ReportsPage } from '@/pages/ReportsPage'
-import { RequestNewPage } from '@/pages/RequestNewPage'
-import { RequestsPage } from '@/pages/RequestsPage'
-import { ServicesPage } from '@/pages/ServicesPage'
-import { SettingsPage } from '@/pages/SettingsPage'
-import { ShiftsPage } from '@/pages/ShiftsPage'
+import { PageSkeleton } from '@/components/PageSkeleton'
+
+// Route-based code splitting: memuat halaman sesuai kebutuhan agar bundel awal ringan di HP Android.
+const lazyPage = <T extends Record<string, unknown>>(
+  loader: () => Promise<T>,
+  exportName: keyof T,
+) =>
+  lazy(async () => {
+    const mod = await loader()
+    return { default: mod[exportName] as ComponentType<Record<string, unknown>> }
+  })
+
+const withSuspense = (el: ReactElement) => <Suspense fallback={<PageSkeleton />}>{el}</Suspense>
+
+const AttendancePage = lazyPage(() => import('@/pages/AttendancePage'), 'AttendancePage')
+const AuditPage = lazyPage(() => import('@/pages/AuditPage'), 'AuditPage')
+const BackupPage = lazyPage(() => import('@/pages/BackupPage'), 'BackupPage')
+const BusinessManagePage = lazyPage(() => import('@/pages/BusinessManagePage'), 'BusinessManagePage')
+const BusinessSelectorPage = lazyPage(() => import('@/pages/BusinessSelectorPage'), 'BusinessSelectorPage')
+const CashbookPage = lazyPage(() => import('@/pages/CashbookPage'), 'CashbookPage')
+const CustomerDetailPage = lazyPage(() => import('@/pages/CustomerDetailPage'), 'CustomerDetailPage')
+const CustomersPage = lazyPage(() => import('@/pages/CustomersPage'), 'CustomersPage')
+const DashboardRoute = lazyPage(() => import('@/pages/DashboardRoute'), 'DashboardRoute')
+const EmployeesPage = lazyPage(() => import('@/pages/EmployeesPage'), 'EmployeesPage')
+const InventoryPage = lazyPage(() => import('@/pages/InventoryPage'), 'InventoryPage')
+const LoginPage = lazyPage(() => import('@/pages/LoginPage'), 'LoginPage')
+const MyAttendancePage = lazyPage(() => import('@/pages/MyAttendancePage'), 'MyAttendancePage')
+const MyRequestsPage = lazyPage(() => import('@/pages/MyRequestsPage'), 'MyRequestsPage')
+const MyShiftsPage = lazyPage(() => import('@/pages/MyShiftsPage'), 'MyShiftsPage')
+const NotFoundPage = lazyPage(() => import('@/pages/NotFoundPage'), 'NotFoundPage')
+const NotificationsPage = lazyPage(() => import('@/pages/NotificationsPage'), 'NotificationsPage')
+const OrderDetailPage = lazyPage(() => import('@/pages/OrderDetailPage'), 'OrderDetailPage')
+const OrderNewPage = lazyPage(() => import('@/pages/OrderNewPage'), 'OrderNewPage')
+const OrdersPage = lazyPage(() => import('@/pages/OrdersPage'), 'OrdersPage')
+const PaymentReportPage = lazyPage(() => import('@/pages/PaymentReportPage'), 'PaymentReportPage')
+const PayrollPage = lazyPage(() => import('@/pages/PayrollPage'), 'PayrollPage')
+const PosCashierPage = lazyPage(() => import('@/pages/PosCashierPage'), 'PosCashierPage')
+const PosHomePage = lazyPage(() => import('@/pages/PosHomePage'), 'PosHomePage')
+const PosProductsPage = lazyPage(() => import('@/pages/PosProductsPage'), 'PosProductsPage')
+const ProfilePage = lazyPage(() => import('@/pages/ProfilePage'), 'ProfilePage')
+const ProjectsPage = lazyPage(() => import('@/pages/ProjectsPage'), 'ProjectsPage')
+const ReportsPage = lazyPage(() => import('@/pages/ReportsPage'), 'ReportsPage')
+const RequestNewPage = lazyPage(() => import('@/pages/RequestNewPage'), 'RequestNewPage')
+const RequestsPage = lazyPage(() => import('@/pages/RequestsPage'), 'RequestsPage')
+const ServicesPage = lazyPage(() => import('@/pages/ServicesPage'), 'ServicesPage')
+const SettingsPage = lazyPage(() => import('@/pages/SettingsPage'), 'SettingsPage')
+const ShiftsPage = lazyPage(() => import('@/pages/ShiftsPage'), 'ShiftsPage')
+const TrashPage = lazyPage(() => import('@/pages/TrashPage'), 'TrashPage')
 
 export const router = createBrowserRouter([
-  { path: '/sign-in', element: <LoginPage /> },
-  { path: '/businesses', element: <BusinessSelectorPage /> },
+  { path: '/sign-in', element: withSuspense(<LoginPage />) },
+  { path: '/businesses', element: withSuspense(<BusinessSelectorPage />) },
   {
     path: '/',
     element: <AppShell />,
     children: [
       { index: true, element: <Navigate to="/dashboard" replace /> },
-      { path: 'dashboard', element: <DashboardRoute /> },
-      { path: 'orders', element: <OrdersPage /> },
-      { path: 'orders/me', element: <OrdersPage mine /> },
-      { path: 'orders/new', element: <OrderNewPage /> },
-      { path: 'orders/:orderId', element: <OrderDetailPage /> },
-      { path: 'customers', element: <CustomersPage /> },
-      { path: 'customers/:customerId', element: <CustomerDetailPage /> },
-      { path: 'services', element: <ServicesPage /> },
-      { path: 'inventory', element: <InventoryPage /> },
-      { path: 'cashbook', element: <CashbookPage /> },
-      { path: 'reports', element: <ReportsPage /> },
-      { path: 'reports/payments', element: <PaymentReportPage /> },
-      { path: 'requests/review', element: <RequestsPage /> },
-      { path: 'requests/new', element: <RequestNewPage /> },
-      { path: 'requests/me', element: <MyRequestsPage /> },
-      { path: 'employees', element: <EmployeesPage /> },
-      { path: 'shifts', element: <ShiftsPage /> },
-      { path: 'shifts/me', element: <MyShiftsPage /> },
-      { path: 'attendance', element: <AttendancePage /> },
-      { path: 'attendance/me', element: <MyAttendancePage /> },
-      { path: 'payroll', element: <PayrollPage /> },
-      { path: 'projects', element: <ProjectsPage /> },
-      { path: 'audit', element: <AuditPage /> },
-      { path: 'trash', element: <TrashPage /> },
-      { path: 'backup', element: <BackupPage /> },
-      { path: 'profile', element: <ProfilePage /> },
-      { path: 'notifications', element: <NotificationsPage /> },
-      { path: 'businesses/manage', element: <BusinessManagePage /> },
-      { path: 'settings/shop', element: <SettingsPage /> },
-      { path: 'pos', element: <PosHomePage /> },
-      { path: 'pos/cashier', element: <PosCashierPage /> },
-      { path: 'pos/products', element: <PosProductsPage /> },
-      { path: '*', element: <NotFoundPage /> },
+      { path: 'dashboard', element: withSuspense(<DashboardRoute />) },
+      { path: 'orders', element: withSuspense(<OrdersPage />) },
+      { path: 'orders/me', element: withSuspense(<OrdersPage mine />) },
+      { path: 'orders/new', element: withSuspense(<OrderNewPage />) },
+      { path: 'orders/:orderId', element: withSuspense(<OrderDetailPage />) },
+      { path: 'customers', element: withSuspense(<CustomersPage />) },
+      { path: 'customers/:customerId', element: withSuspense(<CustomerDetailPage />) },
+      { path: 'services', element: withSuspense(<ServicesPage />) },
+      { path: 'inventory', element: withSuspense(<InventoryPage />) },
+      { path: 'cashbook', element: withSuspense(<CashbookPage />) },
+      { path: 'reports', element: withSuspense(<ReportsPage />) },
+      { path: 'reports/payments', element: withSuspense(<PaymentReportPage />) },
+      { path: 'requests/review', element: withSuspense(<RequestsPage />) },
+      { path: 'requests/new', element: withSuspense(<RequestNewPage />) },
+      { path: 'requests/me', element: withSuspense(<MyRequestsPage />) },
+      { path: 'employees', element: withSuspense(<EmployeesPage />) },
+      { path: 'shifts', element: withSuspense(<ShiftsPage />) },
+      { path: 'shifts/me', element: withSuspense(<MyShiftsPage />) },
+      { path: 'attendance', element: withSuspense(<AttendancePage />) },
+      { path: 'attendance/me', element: withSuspense(<MyAttendancePage />) },
+      { path: 'payroll', element: withSuspense(<PayrollPage />) },
+      { path: 'projects', element: withSuspense(<ProjectsPage />) },
+      { path: 'audit', element: withSuspense(<AuditPage />) },
+      { path: 'trash', element: withSuspense(<TrashPage />) },
+      { path: 'backup', element: withSuspense(<BackupPage />) },
+      { path: 'profile', element: withSuspense(<ProfilePage />) },
+      { path: 'notifications', element: withSuspense(<NotificationsPage />) },
+      { path: 'businesses/manage', element: withSuspense(<BusinessManagePage />) },
+      { path: 'settings/shop', element: withSuspense(<SettingsPage />) },
+      { path: 'pos', element: withSuspense(<PosHomePage />) },
+      { path: 'pos/cashier', element: withSuspense(<PosCashierPage />) },
+      { path: 'pos/products', element: withSuspense(<PosProductsPage />) },
+      { path: '*', element: withSuspense(<NotFoundPage />) },
     ],
   },
 ], { basename: import.meta.env.BASE_URL.replace(/\/$/, '') || '/' })

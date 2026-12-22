@@ -62,6 +62,7 @@ export function OrderDetailPage() {
   const [infoNote, setInfoNote] = useState('')
   const [infoError, setInfoError] = useState<string | null>(null)
   const [amount, setAmount] = useState('')
+  const [cashTendered, setCashTendered] = useState('')
   const [method, setMethod] = useState<PaymentMethod>('cash')
   const [error, setError] = useState<string | null>(null)
   const [statusError, setStatusError] = useState<string | null>(null)
@@ -117,6 +118,7 @@ export function OrderDetailPage() {
       const idemKey = `pay-${order.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
       addPayment(order.id, value, method, { idempotencyKey: idemKey })
       setAmount('')
+      setCashTendered('')
       // Pelunasan setelah barang diambil: tawarkan Nota Lunas.
       if (order.status === 'picked_up' && value >= order.total - order.paid) setPrintKinds(['receipt'])
     } catch (err) {
@@ -256,20 +258,20 @@ export function OrderDetailPage() {
             <dl className="space-y-1.5 text-sm">
               <div className="flex justify-between">
                 <dt className="text-muted">Total</dt>
-                <dd className="font-semibold">{formatRupiah(order.total)}</dd>
+                <dd className="font-semibold tabular-nums">{formatRupiah(order.total)}</dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted">Dibayar</dt>
-                <dd>{formatRupiah(order.paid)}</dd>
+                <dd className="tabular-nums">{formatRupiah(order.paid)}</dd>
               </div>
               <div className="flex justify-between border-t border-line pt-2 text-base font-bold">
                 <dt>Sisa</dt>
-                <dd>{formatRupiah(remaining)}</dd>
+                <dd className="tabular-nums">{formatRupiah(remaining)}</dd>
               </div>
             </dl>
 
             {canPay && (
-              <form onSubmit={submitPayment} className="mt-4 space-y-2" noValidate>
+              <form onSubmit={submitPayment} className="mt-4 space-y-2.5" noValidate>
                 <label className="block text-sm font-semibold" htmlFor="pay-amount">
                   Terima pembayaran
                 </label>
@@ -281,10 +283,30 @@ export function OrderDetailPage() {
                   onChange={(e) => setAmount(e.target.value)}
                   className={inputClass}
                 />
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAmount(String(Math.min(remaining, Math.ceil(remaining / 2 / 1000) * 1000)))}
+                    className="btn btn-secondary btn-sm flex-1"
+                  >
+                    50%
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAmount(String(remaining))}
+                    className="btn btn-secondary btn-sm flex-1"
+                  >
+                    Lunasi ({formatRupiah(remaining)})
+                  </button>
+                </div>
                 <select
                   aria-label="Metode bayar"
                   value={method}
-                  onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+                  onChange={(e) => {
+                    const next = e.target.value as PaymentMethod
+                    setMethod(next)
+                    if (next !== 'cash') setCashTendered('')
+                  }}
                   className={inputClass}
                 >
                   {(Object.keys(paymentMethodLabel) as PaymentMethod[]).map((m) => (
@@ -293,18 +315,39 @@ export function OrderDetailPage() {
                     </option>
                   ))}
                 </select>
-                <div className="flex gap-2">
-                  <button type="submit" disabled={paySubmitting} className={`${primaryButton} flex-1`}>
-                    {paySubmitting ? 'Menyimpan...' : 'Catat'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAmount(String(remaining))}
-                    className="btn btn-secondary"
-                  >
-                    Lunasi
-                  </button>
-                </div>
+                {method === 'cash' && (
+                  <div className="space-y-1.5 rounded-xl bg-canvas p-3">
+                    <label className="block text-xs font-semibold text-muted" htmlFor="pay-tendered">
+                      Uang diterima tunai (opsional — hitung kembalian)
+                    </label>
+                    <input
+                      id="pay-tendered"
+                      inputMode="numeric"
+                      placeholder="Contoh: 50000"
+                      value={cashTendered}
+                      onChange={(e) => setCashTendered(e.target.value)}
+                      className={inputClass}
+                    />
+                    {(() => {
+                      const payVal = Number(amount.replace(/\./g, '').replace(',', '.'))
+                      const given = Number(cashTendered.replace(/\./g, '').replace(',', '.'))
+                      if (!cashTendered.trim() || !Number.isFinite(given) || !Number.isFinite(payVal) || payVal <= 0) return null
+                      const change = given - payVal
+                      return change >= 0 ? (
+                        <p className="text-xs font-bold text-success tabular-nums">
+                          Kembalian: {formatRupiah(change)} (tidak dicatat ke kas)
+                        </p>
+                      ) : (
+                        <p className="text-xs font-semibold text-warning tabular-nums">
+                          Kurang {formatRupiah(Math.abs(change))} dari nominal yang dicatat
+                        </p>
+                      )
+                    })()}
+                  </div>
+                )}
+                <button type="submit" disabled={paySubmitting} className={`${primaryButton} w-full`}>
+                  {paySubmitting ? 'Menyimpan...' : 'Catat Pembayaran'}
+                </button>
                 {error && (
                   <p role="alert" className="text-sm font-medium text-danger">
                     {error}

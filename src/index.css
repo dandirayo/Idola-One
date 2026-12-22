@@ -7,7 +7,8 @@
   --color-canvas: #f6f6f2;
   --color-surface: #ffffff;
   --color-ink: #1b1b28;
-  --color-muted: #8a8a96;
+  /* WCAG 2.2 AA+: rasio kontras 6.96:1 di atas putih (#ffffff) & 6.45:1 di atas kanvas (#f6f6f2). */
+  --color-muted: #595966;
   --color-line: #ecece6;
 
   --color-sidebar: #1e1e2d;

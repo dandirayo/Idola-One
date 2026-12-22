@@ -6,6 +6,100 @@ import { hydrateState, serializeState, STORAGE_VERSION } from './persist'
 import { getState, makeAudit, update, type State } from './store'
 import { toCsv } from '@/lib/reports'
 
+/** Checksum deterministik 64-bit hex (dua FNV-1a independen) untuk verifikasi integritas sinkron di browser & Node. */
+export function computeChecksum(input: string): string {
+  let h1 = 0x811c9dc5
+  let h2 = 0x01000193
+  for (let i = 0; i < input.length; i++) {
+    const c = input.charCodeAt(i)
+    h1 ^= c
+    h1 = Math.imul(h1, 0x01000193)
+    h2 ^= (c + i) & 0xff
+    h2 = Math.imul(h2, 0x85ebca6b)
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`
+}
+
+export interface BackupManifest {
+  backupId: string
+  createdAt: string
+  storageVersion: number
+  checksum: string
+  byteLength: number
+}
+
+export interface ReconciliationRow {
+  component: string
+  before: number
+  after: number
+  diff: number
+  ok: boolean
+}
+
+export function createBackupWithManifest(state: State = getState(), now = new Date()): { raw: string; manifest: BackupManifest } {
+  const raw = serializeState(state)
+  const ts = now.toISOString().replace(/[:.]/g, '-')
+  return {
+    raw,
+    manifest: {
+      backupId: `bkp-${ts}`,
+      createdAt: now.toISOString(),
+      storageVersion: STORAGE_VERSION,
+      checksum: computeChecksum(raw),
+      byteLength: raw.length,
+    },
+  }
+}
+
+export function verifyBackupIntegrity(raw: string, manifest: BackupManifest): { ok: boolean; error?: string } {
+  if (raw.length !== manifest.byteLength) {
+    return { ok: false, error: 'Ukuran berkas backup tidak cocok dengan manifest.' }
+  }
+  if (computeChecksum(raw) !== manifest.checksum) {
+    return { ok: false, error: 'Checksum berkas backup rusak atau telah dimodifikasi.' }
+  }
+  const preview = previewBackup(raw)
+  if (!preview.ok) return { ok: false, error: preview.error }
+  return { ok: true }
+}
+
+function summarizeStateMetrics(s: State): Record<string, number> {
+  const activeOrders = s.orders.filter((o) => o.status !== 'cancelled')
+  const orderTotalSum = activeOrders.reduce((sum, o) => sum + o.total, 0)
+  const paymentCount = s.orders.reduce((sum, o) => sum + o.payments.length, 0)
+  const sumPaid = (payments: { amount: number }[]) => payments.reduce((sum, p) => sum + p.amount, 0)
+  const paymentTotalSum = activeOrders.reduce((sum, o) => sum + sumPaid(o.payments), 0)
+  const receivableSum = activeOrders.reduce((sum, o) => sum + Math.max(0, o.total - sumPaid(o.payments)), 0)
+  const cashBalance = s.cash.reduce((sum, e) => sum + (e.direction === 'in' ? e.amount : -e.amount), 0)
+  const stockBalance = Math.round(s.inventory.reduce((sum, i) => sum + i.stock, 0) * 1000) / 1000
+  return {
+    'Pelanggan': s.customers.length,
+    'Karyawan': s.employees.length,
+    'Jumlah transaksi': s.orders.length,
+    'Jumlah pembayaran': paymentCount,
+    'Total transaksi (Rp)': orderTotalSum,
+    'Total pembayaran (Rp)': paymentTotalSum,
+    'Total piutang (Rp)': receivableSum,
+    'Saldo kas (Rp)': cashBalance,
+    'Jumlah absensi': s.attendance.length,
+    'Master barang': s.inventory.length,
+    'Total inventory movement': s.movements.length,
+    'Saldo stok': stockBalance,
+    'Approval / Pengajuan': s.requests.length,
+  }
+}
+
+/** Membandingkan snapshot sebelum backup dan sesudah restore untuk memastikan selisih = 0. */
+export function reconcileStates(before: State, after: State): { ok: boolean; rows: ReconciliationRow[] } {
+  const b = summarizeStateMetrics(before)
+  const a = summarizeStateMetrics(after)
+  const rows: ReconciliationRow[] = Object.keys(b).map((component) => {
+    const diff = Math.round((a[component] - b[component]) * 1000) / 1000
+    return { component, before: b[component], after: a[component], diff, ok: diff === 0 }
+  })
+  return { ok: rows.every((r) => r.ok), rows }
+}
+
 export function backupFilename(now = new Date()): string {
   const d = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`
   return `idola-one-backup-${d}.json`

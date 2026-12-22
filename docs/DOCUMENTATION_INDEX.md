@@ -166,5 +166,26 @@ Indeks tunggal seluruh berkas dokumentasi dalam `docs/` beserta ID dokumen, caku
 | `DOC-DEV3-004` | [development/development-3/rollback-and-uat.md](./development/development-3/rollback-and-uat.md) | Data Reconciliation Report, Rollback Plan & Panduan UAT | Verified Against Source |
 | `DOC-DEV3-005` | [development/development-3/pending-decisions.md](./development/development-3/pending-decisions.md) | 10 Keputusan Bisnis Terbuka (`DEC-301`–`DEC-310`) | Pending Owner Approval |
 | `DOC-DEV3-006` | [development/development-3/final-report.md](./development/development-3/final-report.md) | Laporan Akhir resmi Development 3 (Bagian A–L & DoD) | Completed (Local) |
+| `DOC-DEV4-000` | [development/development-4/README.md](./development/development-4/README.md) | Indeks dokumen pelaksanaan Development 4 | Completed (Local) |
+| `DOC-DEV4-001` | [development/development-4/baseline.md](./development/development-4/baseline.md) | Snapshot baseline & metrik bundle pre-Dev 4 (`a73a84e`) | Immutable Baseline |
+| `DOC-DEV4-002` | [development/development-4/ui-ux-audit.md](./development/development-4/ui-ux-audit.md) | Matriks audit UI/UX & aksesibilitas seluruh modul | Verified Against Source |
+| `DOC-DEV4-003` | [development/development-4/rollback-plan.md](./development/development-4/rollback-plan.md) | Prosedur rollback aman branch `development/04-ui-ux-performance` | Verified Against Source |
+| `DOC-DEV4-004` | [development/development-4/final-report.md](./development/development-4/final-report.md) | Laporan Akhir resmi Development 4 (Bagian A–N & DoD) | Completed (Local) |
+| `DOC-DEV5-000` | [development/development-5/README.md](./development/development-5/README.md) | Indeks dokumen pelaksanaan Development 5 | Implemented — Pending Infra Verification |
+| `DOC-DEV5-001` | [development/development-5/baseline-and-architecture.md](./development/development-5/baseline-and-architecture.md) | Inventaris arsitektur, audit Supabase, diagram Mermaid & resource VPS | Verified Against Source |
+| `DOC-DEV5-002` | [development/development-5/security-review-report.md](./development/development-5/security-review-report.md) | Temuan review keamanan defensif, RBAC, isolasi, storage & reliability | Verified Against Source |
+| `DOC-DEV5-003` | [development/development-5/backup-and-dr-plan.md](./development/development-5/backup-and-dr-plan.md) | Strategi 3-2-1, hasil drill lokal 100 transaksi & DRP 17 skenario | Verified (Local Drill) |
+| `DOC-DEV5-004` | [development/development-5/vps-runbook-pemula.md](./development/development-5/vps-runbook-pemula.md) | Panduan operasional VPS ramah pemula (Bahasa Indonesia, 17+ prosedur) | Verified Against Source |
+| `DOC-DEV5-005` | [development/development-5/final-report.md](./development/development-5/final-report.md) | Laporan Akhir resmi Development 5 (Bagian A–O & DoD) | Implemented — Pending Infra Verification |
+| `DOC-DEV6-000` | [development/development-6/README.md](./development/development-6/README.md) | Indeks dokumen pelaksanaan Development 6 | Automated Completed — Pending Owner UAT |
+| `DOC-DEV6-001` | [development/development-6/qa-audit-and-bug-register.md](./development/development-6/qa-audit-and-bug-register.md) | Completeness Matrix, Route/Button Audit, RTM & Bug Register (`BUG-601`) | Verified Against Source |
+| `DOC-DEV6-002` | [development/development-6/simulation-and-rehearsal-report.md](./development/development-6/simulation-and-rehearsal-report.md) | Laporan simulasi 1 & 7 hari, rekonsiliasi & rehearsal migrasi sintetis | Verified (Automated) |
+| `DOC-DEV6-003` | [development/development-6/uat-checklists-and-signoff.md](./development/development-6/uat-checklists-and-signoff.md) | Checklist UAT Owner/Kasir/Karyawan, Printer Fisik & Sign-Off Template | Pending Owner UAT |
+| `DOC-DEV6-004` | [development/development-6/final-report.md](./development/development-6/final-report.md) | Laporan Akhir resmi Development 6 (Bagian A–P & Go/No-Go Gate) | Automated Completed — Pending Owner UAT |
+| `DOC-DEV7-000` | [development/development-7/README.md](./development/development-7/README.md) | Indeks Development 7 & Approval Register (7A–7I) | Stopped at Approval Gate 1 |
+| `DOC-DEV7-001` | [development/development-7/migration-plan-and-mapping.md](./development/development-7/migration-plan-and-mapping.md) | Arsitektur Aktual vs Target, Source of Truth & Schema Mapping | Verified Against Source |
+| `DOC-DEV7-002` | [development/development-7/dry-run-and-reconciliation-report.md](./development/development-7/dry-run-and-reconciliation-report.md) | Hasil Dry Run 5.000 Transaksi, Crash-Resume & Rekonsiliasi Rp0 | Verified (Synthetic Drill) |
+| `DOC-DEV7-003` | [development/development-7/vps-cutover-and-rollback-runbook.md](./development/development-7/vps-cutover-and-rollback-runbook.md) | Rencana & Runbook 7D–7I (VPS, Staging, Cutover, Rollback, Monitoring) | Pending Approval |
+| `DOC-DEV7-004` | [development/development-7/final-report-7a-7c.md](./development/development-7/final-report-7a-7c.md) | Laporan Akhir Development 7A–7C (Bagian A–N & Approval Gate 1) | Completed — Ready for 7D Approval |
 
 > **Catatan file di luar `docs/` (tidak disentuh sesuai batasan scope):** `README.md` (root), `audit/laporan-audit-1.md`, dan `audit/laporan-audit-2.md` tetap utuh di lokasi semula dan direferensikan dari dokumentasi ini.
