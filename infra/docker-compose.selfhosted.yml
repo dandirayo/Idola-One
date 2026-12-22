@@ -40,6 +40,44 @@ services:
       timeout: 5s
       retries: 3
 
+  idola-one-api:
+    build:
+      context: ../server
+      dockerfile: Dockerfile
+    container_name: idola-one-api
+    restart: unless-stopped
+    depends_on:
+      idola-one-db:
+        condition: service_healthy
+    environment:
+      APPLICATION_ENV: ${APPLICATION_ENV:-staging}
+      HOST: 0.0.0.0
+      PORT: 4100
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL wajib diisi di .env}
+      STORAGE_PATH: /var/lib/idola-one/storage
+      TZ: Asia/Jakarta
+    ports:
+      - "127.0.0.1:4100:4100"
+    volumes:
+      - /var/lib/idola-one/storage:/var/lib/idola-one/storage
+    networks:
+      - idola_internal
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4100/health/ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
   # Database self-hosted siap pakai untuk Backend Phase B / Development 5-6 (uji lokal & VPS)
   idola-one-db:
     image: postgres:16-alpine
