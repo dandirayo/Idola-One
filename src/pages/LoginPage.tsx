@@ -2,7 +2,7 @@ import { LogoMark } from '@/components/LogoMark'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { useStore } from '@/data/store'
-import { isBackendMode } from '@/lib/api'
+import { APP_VERSION, isBackendMode } from '@/lib/api'
 import { useAuth, type Session } from '@/lib/auth'
 
 export function LoginPage() {
@@ -52,6 +52,7 @@ export function LoginPage() {
           <div className="mb-6 flex items-center gap-2.5">
             <LogoMark variant="dark" className="size-10" />
             <span className="text-xl font-bold">Idola One</span>
+            <span className="rounded-full bg-lilac px-2 py-0.5 text-xs font-semibold text-ink">{APP_VERSION}</span>
           </div>
           <h1 className="text-2xl font-bold">Masuk</h1>
           <p className="mt-1 text-sm text-muted">Masuk dengan akun Idola One Anda.</p>

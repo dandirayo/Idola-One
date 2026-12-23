@@ -4,6 +4,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Card, Hint, SectionTitle } from '@/components/ui'
 import { backupFilename, backupJson, customersCsv, previewBackup, restoreBackup, servicesCsv, type BackupPreview } from '@/data/backup'
 import { getState } from '@/data/store'
+import { isBackendMode } from '@/lib/api'
 import { downloadCsv } from '@/lib/download'
 import { cashCsv, ordersCsv } from '@/lib/reports'
 
@@ -42,7 +43,9 @@ export function BackupPage() {
     <div className="space-y-5">
       <h1 className="text-2xl font-bold sm:text-3xl">Backup dan Ekspor</h1>
       <Hint>
-        Data pratinjau tersimpan di browser ini saja. Simpan backup sebelum membersihkan data browser atau berpindah perangkat.
+        {isBackendMode()
+          ? 'Data tersimpan di server PostgreSQL VPS Anda. Anda tetap dapat mengunduh salinan backup JSON kapan saja.'
+          : 'Data pratinjau tersimpan di browser ini saja. Simpan backup sebelum membersihkan data browser atau berpindah perangkat.'}
       </Hint>
 
       <div className="grid gap-5 lg:grid-cols-2">

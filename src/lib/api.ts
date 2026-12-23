@@ -18,6 +18,8 @@ export interface ApiBusiness {
   active: boolean
 }
 
+export const APP_VERSION = 'v1.0.0'
+
 export function isBackendMode(): boolean {
   return import.meta.env.VITE_API_ENABLED === 'true'
 }

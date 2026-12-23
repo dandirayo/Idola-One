@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useStore } from '@/data/store'
 import { accessibleBusinesses, canOpen, navFor, type BusinessKind, type Role } from '@/lib/access'
+import { APP_VERSION, isBackendMode } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { isVisibleTo } from '@/lib/notifications'
 import { AccessDeniedPage } from '@/pages/AccessDeniedPage'
@@ -16,7 +17,12 @@ function Logo({ name }: { name: string }) {
     <div className="flex items-center gap-2.5 px-2">
       <LogoMark variant="lime" />
       <span className="min-w-0">
-        <span className="block text-lg font-bold leading-tight text-white">Idola One</span>
+        <span className="flex items-center gap-1.5 text-lg font-bold leading-tight text-white">
+          Idola One
+          <span className="rounded-full bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-lime">
+            {APP_VERSION}
+          </span>
+        </span>
         <span className="block truncate text-xs text-white/60">{name}</span>
       </span>
     </div>
@@ -29,7 +35,12 @@ function Brand({ name }: { name: string }) {
     <div className="flex min-w-0 items-center gap-2.5">
       <LogoMark variant="dark" />
       <span className="min-w-0">
-        <span className="block text-lg font-bold leading-tight text-ink">Idola One</span>
+        <span className="flex items-center gap-1.5 text-lg font-bold leading-tight text-ink">
+          Idola One
+          <span className="rounded-full bg-lilac px-1.5 py-0.5 text-[10px] font-semibold leading-none text-ink">
+            {APP_VERSION}
+          </span>
+        </span>
         <span className="block truncate text-xs text-muted">{name}</span>
       </span>
     </div>
@@ -124,6 +135,7 @@ export function AppShell() {
     return () => document.removeEventListener('keydown', onKey)
   }, [open])
   const [barClosed, setBarClosed] = useState(() => {
+    if (isBackendMode()) return true
     try {
       return sessionStorage.getItem('idola-one:preview-bar') === 'closed'
     } catch {
