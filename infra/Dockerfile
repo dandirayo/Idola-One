@@ -12,7 +12,9 @@ COPY public ./public
 COPY src ./src
 
 ARG VITE_BASE=/
+ARG VITE_API_ENABLED=true
 ENV VITE_BASE=${VITE_BASE}
+ENV VITE_API_ENABLED=${VITE_API_ENABLED}
 RUN npm run build
 
 FROM nginx:1.27-alpine AS runtime

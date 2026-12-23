@@ -2,6 +2,7 @@
 // data bertahan saat halaman dimuat ulang, tetapi hanya di satu browser dan perangkat.
 // Semua akses dibungkus try/catch (mode privat, kuota penuh, penyimpanan diblokir).
 
+import { apiFetchState, apiSaveState, isBackendMode } from '@/lib/api'
 import type { State } from './store'
 
 export const STORAGE_KEY = 'idola-one:data:v1'
@@ -120,20 +121,39 @@ function withoutPhotos(state: State): State {
 }
 
 let timer: ReturnType<typeof setTimeout> | null = null
+let activeBackendBusinessId: string | null = null
+let backendSyncCounter = 0
+
+export function setActiveBackendBusiness(id: string | null) {
+  activeBackendBusinessId = id
+}
+
+export async function loadRemoteState(businessId: string, seed: State): Promise<State | null> {
+  if (!isBackendMode()) return null
+  const res = await apiFetchState(businessId)
+  if (!res.ok || !res.data?.payload) return null
+  const wrapped = JSON.stringify({ version: res.data.storageVersion ?? STORAGE_VERSION, state: res.data.payload })
+  return hydrateState(wrapped, seed)
+}
 
 export function scheduleSave(getState: () => State) {
   if (!persistenceEnabled()) return
   if (timer) clearTimeout(timer)
   timer = setTimeout(() => {
     timer = null
+    const snapshot = getState()
     try {
-      localStorage.setItem(STORAGE_KEY, serializeState(getState()))
+      localStorage.setItem(STORAGE_KEY, serializeState(snapshot))
     } catch {
       try {
-        localStorage.setItem(STORAGE_KEY, serializeState(withoutPhotos(getState())))
+        localStorage.setItem(STORAGE_KEY, serializeState(withoutPhotos(snapshot)))
       } catch {
         // kuota penuh atau diblokir: data tetap hidup selama tab terbuka
       }
+    }
+    if (isBackendMode() && activeBackendBusinessId) {
+      const idemKey = `sync-${Date.now()}-${++backendSyncCounter}`
+      void apiSaveState(activeBackendBusinessId, STORAGE_VERSION, snapshot, idemKey)
     }
   }, SAVE_DELAY_MS)
 }

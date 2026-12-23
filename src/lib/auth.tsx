@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { setActor } from '@/data/store'
+import { loadRemoteState, setActiveBackendBusiness } from '@/data/persist'
+import { getState, setActor, update } from '@/data/store'
 import type { Role } from '@/lib/access'
+import { apiLogin, apiLogout, apiMe, isBackendMode } from '@/lib/api'
 
 export type { Role }
 
@@ -16,6 +18,7 @@ interface AuthValue {
   /** Usaha yang sedang aktif. Null bila belum dipilih. */
   businessId: string | null
   signIn: (session: Session) => void
+  signInWithPassword: (username: string, password: string) => Promise<{ ok: boolean; error?: string }>
   signOut: () => void
   selectBusiness: (id: string | null) => void
 }
@@ -82,6 +85,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setActor(session?.name ?? 'Sistem')
   }, [session])
 
+  // Pada mode backend VPS, sinkronkan sesi aktif dari HttpOnly cookie saat aplikasi dibuka.
+  useEffect(() => {
+    if (!isBackendMode()) return
+    let active = true
+    void apiMe().then((res) => {
+      if (!active) return
+      if (res.ok && res.data?.user) {
+        const u = res.data.user
+        const next: Session = { name: u.name, role: u.role, employeeId: u.employeeId }
+        write(SESSION_KEY, next)
+        setSession(next)
+      } else if (res.status === 401) {
+        write(SESSION_KEY, null)
+        write(BUSINESS_KEY, null)
+        setSession(null)
+        setBusinessId(null)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  // Ketika bisnis aktif berubah pada mode backend, muat snapshot dari PostgreSQL 16.
+  useEffect(() => {
+    if (!isBackendMode()) return
+    setActiveBackendBusiness(businessId)
+    if (!businessId || !session) return
+    let active = true
+    void loadRemoteState(businessId, getState()).then((remote) => {
+      if (!active || !remote) return
+      update(() => remote)
+    })
+    return () => {
+      active = false
+    }
+  }, [businessId, session])
+
   const signIn = useCallback((next: Session) => {
     write(SESSION_KEY, next)
     write(BUSINESS_KEY, null)
@@ -89,7 +130,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setBusinessId(null)
   }, [])
 
+  const signInWithPassword = useCallback(async (username: string, password: string) => {
+    const res = await apiLogin(username, password)
+    if (!res.ok || !res.data?.user) {
+      return { ok: false, error: res.error ?? 'Gagal masuk.' }
+    }
+    const u = res.data.user
+    const next: Session = { name: u.name, role: u.role, employeeId: u.employeeId }
+    write(SESSION_KEY, next)
+    write(BUSINESS_KEY, null)
+    setSession(next)
+    setBusinessId(null)
+    return { ok: true }
+  }, [])
+
   const signOut = useCallback(() => {
+    if (isBackendMode()) {
+      setActiveBackendBusiness(null)
+      void apiLogout()
+    }
     write(SESSION_KEY, null)
     write(BUSINESS_KEY, null)
     setSession(null)
@@ -102,8 +161,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ session, businessId, signIn, signOut, selectBusiness }),
-    [session, businessId, signIn, signOut, selectBusiness],
+    () => ({ session, businessId, signIn, signInWithPassword, signOut, selectBusiness }),
+    [session, businessId, signIn, signInWithPassword, signOut, selectBusiness],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

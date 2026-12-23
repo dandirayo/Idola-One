@@ -2,17 +2,37 @@ import { LogoMark } from '@/components/LogoMark'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { useStore } from '@/data/store'
+import { isBackendMode } from '@/lib/api'
 import { useAuth, type Session } from '@/lib/auth'
 
 export function LoginPage() {
-  const { session, signIn } = useAuth()
+  const { session, signIn, signInWithPassword } = useAuth()
   const employees = useStore((s) => s.employees).filter((e) => e.active)
   const navigate = useNavigate()
   const [choice, setChoice] = useState('owner')
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+
+  const backendEnabled = isBackendMode()
 
   if (session) return <Navigate to="/businesses" replace />
 
-  function onSubmit(e: FormEvent) {
+  async function onBackendSubmit(e: FormEvent) {
+    e.preventDefault()
+    setError(null)
+    setSubmitting(true)
+    const res = await signInWithPassword(username.trim(), password)
+    setSubmitting(false)
+    if (!res.ok) {
+      setError(res.error ?? 'Username atau password salah.')
+      return
+    }
+    navigate('/businesses', { replace: true })
+  }
+
+  function onPreviewSubmit(e: FormEvent) {
     e.preventDefault()
     const next: Session =
       choice === 'owner'
@@ -25,9 +45,67 @@ export function LoginPage() {
     navigate('/businesses', { replace: true })
   }
 
+  if (backendEnabled) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-lilac/60 p-4">
+        <form onSubmit={onBackendSubmit} className="w-full max-w-sm rounded-[1.75rem] bg-surface p-7 shadow-card">
+          <div className="mb-6 flex items-center gap-2.5">
+            <LogoMark variant="dark" className="size-10" />
+            <span className="text-xl font-bold">Idola One</span>
+          </div>
+          <h1 className="text-2xl font-bold">Masuk</h1>
+          <p className="mt-1 text-sm text-muted">Masuk dengan akun Idola One Anda.</p>
+
+          {error && (
+            <p className="mt-4 rounded-xl bg-danger-soft px-3 py-2 text-xs text-danger" role="alert">
+              {error}
+            </p>
+          )}
+
+          <div className="mt-5 space-y-3">
+            <div>
+              <label htmlFor="login-username" className="mb-1 block text-xs font-semibold text-muted">
+                Username
+              </label>
+              <input
+                id="login-username"
+                type="text"
+                autoComplete="username"
+                required
+                className="field"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="owner"
+              />
+            </div>
+            <div>
+              <label htmlFor="login-password" className="mb-1 block text-xs font-semibold text-muted">
+                Password
+              </label>
+              <input
+                id="login-password"
+                type="password"
+                autoComplete="current-password"
+                required
+                className="field"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+              />
+            </div>
+          </div>
+
+          <button type="submit" disabled={submitting} className="btn btn-primary mt-6 w-full">
+            {submitting ? 'Memproses…' : 'Masuk'}
+          </button>
+        </form>
+      </div>
+    )
+  }
+
   return (
     <div className="grid min-h-screen place-items-center bg-lilac/60 p-4">
-      <form onSubmit={onSubmit} className="w-full max-w-sm rounded-[1.75rem] bg-surface p-7 shadow-card">
+      <form onSubmit={onPreviewSubmit} className="w-full max-w-sm rounded-[1.75rem] bg-surface p-7 shadow-card">
         <div className="mb-6 flex items-center gap-2.5">
           <LogoMark variant="dark" className="size-10" />
           <span className="text-xl font-bold">Idola One</span>
