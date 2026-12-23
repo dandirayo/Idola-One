@@ -2,8 +2,8 @@ import crypto from 'node:crypto'
 
 /** Hash password memakai Node built-in scrypt (memory-hard, salt acak 16-byte, 0 native C++ build). */
 export function hashPassword(plain) {
-  if (typeof plain !== 'string' || plain.length < 8) {
-    throw new Error('Password minimal 8 karakter.')
+  if (typeof plain !== 'string' || plain.length < 4) {
+    throw new Error('Password minimal 4 karakter.')
   }
   const salt = crypto.randomBytes(16).toString('hex')
   const derived = crypto.scryptSync(plain, salt, 64, { N: 16384, r: 8, p: 1 }).toString('hex')
