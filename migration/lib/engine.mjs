@@ -453,6 +453,45 @@ export function runLocalMigration({
     }
   }
 
+  if (mode === 'RECONCILE' || mode === 'VERIFY') {
+    const targetDbPath = targetDir ? path.join(targetDir, 'target-state.json') : ''
+    if (!targetDbPath || !fs.existsSync(targetDbPath)) {
+      return {
+        ok: false,
+        mode,
+        persisted: false,
+        errors: [`Mode ${mode} membutuhkan target-state.json yang sudah ada di --target.`],
+      }
+    }
+    const existingTarget = JSON.parse(fs.readFileSync(targetDbPath, 'utf8')).state ?? {}
+    const targetStorageRoot = path.join(targetDir, 'storage')
+    const storageReport = { verified: 0, missing: 0, failed: 0 }
+    for (const att of transformed.attachments) {
+      const srcFile = sourceStorageDir ? path.join(sourceStorageDir, att.sourcePath) : ''
+      const dstFile = path.join(targetStorageRoot, att.targetKey)
+      if (!srcFile || !fs.existsSync(srcFile) || !fs.existsSync(dstFile)) {
+        storageReport.missing++
+        continue
+      }
+      const srcSha = sha256Buffer(fs.readFileSync(srcFile))
+      const dstSha = sha256Buffer(fs.readFileSync(dstFile))
+      if (srcSha === dstSha) storageReport.verified++
+      else storageReport.failed++
+    }
+    const tRecStart = Date.now()
+    const reconciliation = reconcileMigration(source, existingTarget, storageReport)
+    const reconcileMs = Date.now() - tRecStart
+    return {
+      ok: reconciliation.ok,
+      mode,
+      persisted: false,
+      counts: quality.counts,
+      conflicts: quality.conflicts,
+      reconciliation,
+      timings: { extractMs, transformMs, loadMs: 0, storageMs: 0, reconcileMs, totalMs: Date.now() - t0 },
+    }
+  }
+
   // APPLY_TEST: tulis ke target terisolasi dengan checkpoint, idempotency, & copy-only storage
   const tLoadStart = Date.now()
   fs.mkdirSync(targetDir, { recursive: true })

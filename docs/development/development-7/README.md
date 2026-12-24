@@ -30,3 +30,4 @@
 | [`dry-run-and-reconciliation-report.md`](./dry-run-and-reconciliation-report.md) | Hasil nyata dry-run 5.000 transaksi, crash-resume recovery drill, idempotency re-run, rekonsiliasi finansial/stok/absensi/storage & estimasi downtime |
 | [`vps-cutover-and-rollback-runbook.md`](./vps-cutover-and-rollback-runbook.md) | Rencana & Runbook 7D–7I (VPS Inspection, Staging, Production Backup, Cutover, 2-Mode Rollback, Monitoring 30 Hari & Retensi Legacy — belum dieksekusi) |
 | [`final-report-7a-7c.md`](./final-report-7a-7c.md) | Laporan Akhir Development 7A–7C (Bagian A–N), Checklist DoD & Approval Gate 1 |
+| [`server-phase-d-report.md`](./server-phase-d-report.md) | Laporan Server Phase D1–D2 (Staging/UAT, Source of Truth 35 tabel, Perbaikan Tooling, Synthetic Drill & Rencana D3–D7) |

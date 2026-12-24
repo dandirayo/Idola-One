@@ -86,6 +86,10 @@ function main() {
   const storageDir = args.storage ?? ''
   const destRoot = args.dest
 
+  if ((process.env.APPLICATION_ENV ?? '').toLowerCase() === 'production') {
+    console.error('[BLOCKED] backup-local.mjs menolak eksekusi saat APPLICATION_ENV=production.')
+    process.exit(3)
+  }
   if (!sourceFile || !destRoot) {
     console.error('[ERROR] Argumen wajib: --source <snapshot.json> --dest <backup-dir> [--storage <storage-dir>]')
     process.exit(1)
