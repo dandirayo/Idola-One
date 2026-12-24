@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -12,7 +13,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(__dirname, '../..')
 
 function makeTempDir(prefix) {
-  const base = process.env.TMPDIR || path.join(REPO_ROOT, '.tmp')
+  const base = process.env.TMPDIR || os.tmpdir()
   const dir = path.join(base, `${prefix}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`)
   fs.mkdirSync(dir, { recursive: true })
   return dir
