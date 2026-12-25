@@ -754,7 +754,7 @@ export function CustomerImportPage() {
                         {r.phone.canonical && <span className="mt-0.5 block font-mono text-[11px] text-muted">{r.phone.canonical}</span>}
                       </td>
                       <td className="py-2 pr-2">
-                        <StatusChip tone={r.classification === 'NEW' ? 'ok' : r.classification === 'INVALID' || r.classification === 'INCOMPLETE' ? 'danger' : 'warn'}>
+                        <StatusChip tone={r.classification === 'NEW' ? 'lime' : r.classification === 'INVALID' || r.classification === 'INCOMPLETE' ? 'peach' : 'cream'}>
                           {CLASS_LABEL[r.classification]}
                         </StatusChip>
                       </td>
