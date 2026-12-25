@@ -61,6 +61,8 @@ export interface RequestFields {
   nextDay?: boolean
   purpose?: string
   expenseKind?: string
+  expenseQty?: string
+  plasticSizes?: string[]
   note?: string
 }
 
@@ -101,9 +103,16 @@ export function buildRequestDetail(type: RequestType, f: RequestFields): string 
       main = `Lembur ${need(f.startDate, 'Tanggal lembur')} ${a}–${b}${f.nextDay ? ' (selesai hari berikutnya)' : ''} (Bonus +Rp20.000): ${need(f.purpose, 'Pekerjaan yang diselesaikan')}`
       break
     }
-    case 'expense':
-      main = `${need(f.expenseKind, 'Jenis biaya')}: ${need(f.purpose, 'Tujuan penggunaan')}`
+    case 'expense': {
+      const purpose = need(f.purpose, 'Tujuan penggunaan')
+      const sizes = (f.plasticSizes ?? []).filter(Boolean)
+      const qty = (f.expenseQty ?? '').trim()
+      const extras: string[] = []
+      if (sizes.length > 0) extras.push(`ukuran ${sizes.join(', ')}`)
+      if (qty) extras.push(`Qty: ${qty}`)
+      main = `${need(f.expenseKind, 'Jenis biaya')}: ${purpose}${extras.length > 0 ? ` (${extras.join(' · ')})` : ''}`
       break
+    }
     default:
       return need(f.note, 'Detail')
   }

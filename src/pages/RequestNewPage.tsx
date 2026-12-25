@@ -20,6 +20,7 @@ const placeholders: Record<RequestType, string> = {
 
 const SHIFT_TYPES: RequestType[] = ['overtime', 'shift_swap', 'leave', 'forgot_attendance']
 const GENERAL_TYPES: RequestType[] = ['stock', 'cash_advance', 'incentive', 'expense']
+const PLASTIC_SIZES = ['30', '35', '40', '45', '50', '55'] as const
 
 export function RequestNewPage() {
   const navigate = useNavigate()
@@ -209,16 +210,21 @@ export function RequestNewPage() {
                 <p className="text-xs font-semibold text-muted">Ketuk untuk pilih cepat</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {[
-                    { label: 'Gas LPG', purpose: 'Beli Gas LPG' },
-                    { label: 'Plastik', purpose: 'Beli Plastik Kemasan' },
-                    { label: 'Deterjen / Parfum', purpose: 'Beli Deterjen / Parfum' },
-                    { label: 'Listrik / Air', purpose: 'Bayar Listrik / Air' },
-                    { label: 'Bensin / Parkir', purpose: 'Bensin / Parkir Operasional' },
+                    { label: 'Gas LPG', purpose: 'Beli Gas LPG', isPlastic: false },
+                    { label: 'Plastik', purpose: 'Beli Plastik Kemasan', isPlastic: true },
+                    { label: 'Deterjen / Parfum', purpose: 'Beli Deterjen / Parfum', isPlastic: false },
+                    { label: 'Listrik / Air', purpose: 'Bayar Listrik / Air', isPlastic: false },
+                    { label: 'Bensin / Parkir', purpose: 'Bensin / Parkir Operasional', isPlastic: false },
                   ].map((preset) => (
                     <button
                       key={preset.label}
                       type="button"
-                      onClick={() => set({ purpose: preset.purpose })}
+                      onClick={() =>
+                        set({
+                          purpose: preset.purpose,
+                          plasticSizes: preset.isPlastic ? (f.plasticSizes ?? []) : [],
+                        })
+                      }
                       className="btn btn-outline btn-sm"
                     >
                       {preset.label}
@@ -226,6 +232,35 @@ export function RequestNewPage() {
                   ))}
                 </div>
               </div>
+
+              {(f.purpose ?? '').toLowerCase().includes('plastik') && (
+                <div>
+                  <p className="text-xs font-semibold text-muted">Ukuran plastik (opsional, bisa pilih beberapa)</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {PLASTIC_SIZES.map((sz) => {
+                      const selected = (f.plasticSizes ?? []).includes(sz)
+                      return (
+                        <button
+                          key={sz}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => {
+                            const cur = f.plasticSizes ?? []
+                            const next = selected
+                              ? cur.filter((x) => x !== sz)
+                              : PLASTIC_SIZES.filter((x) => cur.includes(x) || x === sz)
+                            set({ plasticSizes: next })
+                          }}
+                          className={`btn btn-sm ${selected ? 'btn-primary' : 'btn-outline'}`}
+                        >
+                          {sz}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
               {!quickExpenseMode && (
                 <label className="block text-sm font-semibold">
                   Jenis biaya
@@ -239,6 +274,16 @@ export function RequestNewPage() {
               <label className="block text-sm font-semibold">
                 {quickExpenseMode ? 'Untuk beli apa?' : 'Tujuan penggunaan'}
                 <textarea value={f.purpose ?? ''} onChange={(e) => set({ purpose: e.target.value })} rows={2} placeholder="Contoh: Beli Gas LPG / Plastik kemasan" className="field field-area mt-1.5" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Quantity (opsional)
+                <input
+                  inputMode="decimal"
+                  value={f.expenseQty ?? ''}
+                  onChange={(e) => set({ expenseQty: sanitizeDecimalInput(e.target.value) })}
+                  placeholder="Contoh: 2 (hanya acuan beli berapa)"
+                  className={`${inputClass} mt-1.5`}
+                />
               </label>
               {!quickExpenseMode && (
                 <p className="text-xs text-muted">Untuk biaya yang perlu persetujuan. Jangan ajukan ulang biaya yang sudah dicatat atau diganti.</p>
