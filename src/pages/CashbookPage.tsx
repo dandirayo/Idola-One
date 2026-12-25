@@ -19,6 +19,7 @@ const QUICK_EXPENSES = [
   { label: 'Gas LPG', description: 'Beli Gas LPG', category: 'Gas & Listrik' },
   { label: 'Plastik', description: 'Beli Plastik Kemasan', category: 'Kemasan' },
   { label: 'Deterjen / Parfum', description: 'Beli Deterjen / Parfum', category: 'Bahan Cuci' },
+  { label: 'Freelance', description: 'Bayar Freelance', category: 'Freelance' },
   { label: 'Listrik / Air', description: 'Bayar Listrik / Air', category: 'Gas & Listrik' },
   { label: 'Bensin / Parkir', description: 'Bensin / Parkir Operasional', category: 'Operasional' },
 ] as const

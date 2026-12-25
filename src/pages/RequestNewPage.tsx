@@ -213,6 +213,7 @@ export function RequestNewPage() {
                     { label: 'Gas LPG', purpose: 'Beli Gas LPG', isPlastic: false },
                     { label: 'Plastik', purpose: 'Beli Plastik Kemasan', isPlastic: true },
                     { label: 'Deterjen / Parfum', purpose: 'Beli Deterjen / Parfum', isPlastic: false },
+                    { label: 'Freelance', purpose: 'Bayar Freelance', isPlastic: false },
                     { label: 'Listrik / Air', purpose: 'Bayar Listrik / Air', isPlastic: false },
                     { label: 'Bensin / Parkir', purpose: 'Bensin / Parkir Operasional', isPlastic: false },
                   ].map((preset) => (
