@@ -1,4 +1,6 @@
-import { Card, StatusChip } from '@/components/ui'
+import { ArrowLeftRight, Clock, History } from 'lucide-react'
+import { Link } from 'react-router'
+import { Card, SectionTitle, StatusChip } from '@/components/ui'
 import { useStore } from '@/data/store'
 import { useAuth } from '@/lib/auth'
 import { slotLabel, weekdayIndex, weekdayNames } from '@/lib/shifts'
@@ -22,6 +24,28 @@ export function MyShiftsPage() {
     <div className="space-y-5">
       <h1 className="text-2xl font-bold sm:text-3xl">Jadwal Saya</h1>
       <p className="text-sm text-muted">Jadwal mingguan yang berulang. Perubahan hanya oleh owner.</p>
+
+      <Card>
+        <SectionTitle>Pengajuan Shift &amp; Waktu Kerja</SectionTitle>
+        <p className="mb-3 text-xs text-muted">
+          Ajukan lembur, tukar shift, atau koreksi lupa absen langsung dari menu jadwal.
+        </p>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <Link to="/requests/new?group=shift&type=overtime" className="btn btn-secondary w-full">
+            <Clock className="size-4" aria-hidden />
+            Ajukan Lembur
+          </Link>
+          <Link to="/requests/new?group=shift&type=shift_swap" className="btn btn-secondary w-full">
+            <ArrowLeftRight className="size-4" aria-hidden />
+            Tukar Shift
+          </Link>
+          <Link to="/requests/new?group=shift&type=forgot_attendance" className="btn btn-secondary w-full">
+            <History className="size-4" aria-hidden />
+            Lupa Absen
+          </Link>
+        </div>
+      </Card>
+
       <ul className="space-y-3">
         {weekdayNames.map((d, wd) => {
           const row = shifts.find((r) => r.employeeId === employeeId && r.weekday === wd)

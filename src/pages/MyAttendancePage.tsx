@@ -77,9 +77,9 @@ export function MyAttendancePage() {
             {session.name}{business ? ` · ${business.name}` : ''} · {day.format(now)}
           </p>
         </div>
-        <Link to="/requests/new" className="btn btn-secondary btn-sm">
+        <Link to="/requests/new?group=shift&type=forgot_attendance" className="btn btn-secondary btn-sm">
           <FilePlus2 className="size-4" aria-hidden />
-          Ajukan Izin / Lupa Absen
+          Ajukan Lupa Absen
         </Link>
       </div>
 

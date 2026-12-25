@@ -550,6 +550,7 @@ const seedEmployees: Employee[] = [
 const seedShop: ShopInfo = {
   name: 'Idola Laundry',
   phone: '0812-0000-0000',
+  ownerPhone: '081220003075',
   address: 'Alamat toko (contoh)',
   footer: 'Terima kasih sudah mencuci di Idola Laundry',
   paperWidth: 80,

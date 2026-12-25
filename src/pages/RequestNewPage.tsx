@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Card, inputClass, primaryButton, TimeField } from '@/components/ui'
 import { createRequest, type RequestPayload } from '@/data/store'
 import { useAuth } from '@/lib/auth'
@@ -18,12 +18,23 @@ const placeholders: Record<RequestType, string> = {
   expense: 'Contoh: Struk terlampir di toko',
 }
 
+const SHIFT_TYPES: RequestType[] = ['overtime', 'shift_swap', 'forgot_attendance']
+const GENERAL_TYPES: RequestType[] = ['stock', 'leave', 'cash_advance', 'incentive', 'expense']
+
 export function RequestNewPage() {
   const navigate = useNavigate()
+  const [params] = useSearchParams()
   const { session } = useAuth()
   const isEmployee = session?.role === 'employee'
 
-  const [type, setType] = useState<RequestType>('stock')
+  const rawParamType = params.get('type') as RequestType | null
+  const isShiftGroup =
+    params.get('group') === 'shift' || (rawParamType !== null && SHIFT_TYPES.includes(rawParamType))
+  const availableTypes = isShiftGroup ? SHIFT_TYPES : GENERAL_TYPES
+  const initialType: RequestType =
+    rawParamType && availableTypes.includes(rawParamType) ? rawParamType : availableTypes[0]
+
+  const [type, setType] = useState<RequestType>(initialType)
   const [requester, setRequester] = useState(isEmployee ? (session?.name ?? '') : '')
   const [detail, setDetail] = useState('')
   const today = dateKey(new Date())
@@ -43,7 +54,7 @@ export function RequestNewPage() {
   const [checkOut, setCheckOut] = useState('')
   const [error, setError] = useState<string | null>(null)
 
-  const backTo = isEmployee ? '/requests/me' : '/requests/review'
+  const backTo = isShiftGroup && isEmployee ? '/shifts/me' : isEmployee ? '/requests/me' : '/requests/review'
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -62,7 +73,9 @@ export function RequestNewPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold sm:text-3xl">Buat Pengajuan</h1>
+        <h1 className="text-2xl font-bold sm:text-3xl">
+          {isShiftGroup ? 'Pengajuan Shift & Waktu Kerja' : 'Buat Pengajuan'}
+        </h1>
         <Link to={backTo} className="text-sm font-semibold text-muted hover:text-ink">
           Batal
         </Link>
@@ -73,7 +86,7 @@ export function RequestNewPage() {
           <label className="block text-sm font-semibold">
             Jenis pengajuan
             <select value={type} onChange={(e) => setType(e.target.value as RequestType)} className={`${inputClass} mt-1.5`}>
-              {(Object.keys(requestTypeLabel) as RequestType[]).map((t) => (
+              {availableTypes.map((t) => (
                 <option key={t} value={t}>
                   {requestTypeLabel[t]}
                 </option>
