@@ -46,10 +46,10 @@
     background-position: 0% 0%;
     background-repeat: no-repeat;
     transition:
-      background-position 0.45s ease,
-      box-shadow 0.2s ease,
-      color 0.2s ease,
-      transform 0.15s ease;
+      background-position 0.14s ease-out,
+      box-shadow 0.12s ease-out,
+      color 0.12s ease-out,
+      transform 0.08s ease-out;
   }
   .btn > svg {
     width: 1rem;
@@ -147,9 +147,9 @@
     background-position: 0% 0%;
     background-repeat: no-repeat;
     transition:
-      background-position 0.4s ease,
-      box-shadow 0.2s ease,
-      transform 0.15s ease;
+      background-position 0.14s ease-out,
+      box-shadow 0.12s ease-out,
+      transform 0.08s ease-out;
   }
   .icon-btn > svg {
     width: 1rem;
@@ -556,80 +556,80 @@
  */
 @media (max-width: 1023px) {
   :root {
-    --color-muted: #686874;
+    --color-muted: #5e5e6b;
   }
   body {
-    font-size: 1rem;
+    font-size: 0.9375rem;
   }
   .text-xs {
-    font-size: 0.875rem;
+    font-size: 0.75rem;
     line-height: 1.35;
   }
   .text-sm {
-    font-size: 1rem;
+    font-size: 0.875rem;
     line-height: 1.45;
   }
   .btn {
-    height: 3rem;
-    font-size: 1rem;
-    padding: 0 1.375rem;
-  }
-  .btn-sm {
     height: 2.75rem;
-    font-size: 0.9375rem;
+    font-size: 0.9rem;
     padding: 0 1.125rem;
   }
+  .btn-sm {
+    height: 2.375rem;
+    font-size: 0.84rem;
+    padding: 0 0.875rem;
+  }
   .btn-lg {
-    height: 3.5rem;
-    font-size: 1.0625rem;
+    height: 3rem;
+    font-size: 0.95rem;
   }
   .icon-btn {
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 2.5rem;
+    height: 2.5rem;
   }
   .icon-btn-sm {
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 2.25rem;
+    height: 2.25rem;
   }
   .icon-btn > svg,
   .btn > svg {
-    width: 1.125rem;
-    height: 1.125rem;
+    width: 1rem;
+    height: 1rem;
   }
   .field {
-    height: 3rem;
-    font-size: 1rem;
+    height: 2.75rem;
+    font-size: 0.9375rem;
   }
   .field-area {
     height: auto;
   }
   .field-sm {
-    height: 2.75rem;
-    font-size: 0.9375rem;
+    height: 2.375rem;
+    font-size: 0.875rem;
   }
   .seg-item {
-    height: 2.75rem;
-    font-size: 0.9375rem;
+    height: 2.375rem;
+    font-size: 0.84rem;
   }
   .chip-check {
-    height: 2.75rem;
-    font-size: 0.9375rem;
+    height: 2.375rem;
+    font-size: 0.84rem;
   }
   .nav-link {
-    padding: 0.75rem 0.875rem;
-    font-size: 1rem;
+    padding: 0.625rem 0.875rem;
+    font-size: 0.9375rem;
   }
   .chip {
-    height: 1.75rem;
-    font-size: 0.8125rem;
-    padding: 0 0.75rem;
+    height: 1.5rem;
+    font-size: 0.75rem;
+    padding: 0 0.625rem;
   }
   .data-table {
-    font-size: 0.9375rem;
+    font-size: 0.875rem;
   }
   input[type="checkbox"],
   input[type="radio"] {
-    width: 1.25rem;
-    height: 1.25rem;
+    width: 1.125rem;
+    height: 1.125rem;
   }
 }

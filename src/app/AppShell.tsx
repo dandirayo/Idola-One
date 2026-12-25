@@ -32,16 +32,16 @@ function Logo({ name }: { name: string }) {
 /** Merek di top bar: logo gelap dan teks gelap di atas kanvas terang. */
 function Brand({ name }: { name: string }) {
   return (
-    <div className="flex min-w-0 items-center gap-2.5">
-      <LogoMark variant="dark" />
+    <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+      <LogoMark variant="dark" className="size-8 sm:size-9" />
       <span className="min-w-0">
-        <span className="flex items-center gap-1.5 text-lg font-bold leading-tight text-ink">
-          Idola One
-          <span className="rounded-full bg-lilac px-1.5 py-0.5 text-[10px] font-semibold leading-none text-ink">
+        <span className="flex items-center gap-1.5 whitespace-nowrap text-base font-bold leading-none tracking-tight text-ink sm:text-lg">
+          <span>Idola One</span>
+          <span className="shrink-0 rounded-full bg-lilac px-1.5 py-0.5 text-[10px] font-semibold leading-none text-ink">
             {APP_VERSION}
           </span>
         </span>
-        <span className="block truncate text-xs text-muted">{name}</span>
+        <span className="mt-0.5 block truncate text-[11px] leading-tight text-muted sm:text-xs">{name}</span>
       </span>
     </div>
   )
@@ -210,13 +210,13 @@ export function AppShell() {
 
       {/* Top bar selebar kontainer dengan jarak kiri dan kanan tetap. Tinggi dari --topbar-h. */}
       <header
-        className="z-20 flex shrink-0 items-center gap-3 bg-canvas lg:sticky lg:top-0"
+        className="z-20 flex shrink-0 items-center gap-2 bg-canvas sm:gap-3 lg:sticky lg:top-0"
         style={{ height: 'var(--topbar-h)' }}
       >
-        <div className="min-w-0 lg:w-64 lg:shrink-0">
+        <div className="min-w-0 flex-1 lg:w-64 lg:flex-none lg:shrink-0">
           <Brand name={business.name} />
         </div>
-        <div className="ml-auto flex shrink-0 items-center gap-3">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2.5">
           {!barClosed && (
             <div role="note" className="hidden h-11 items-center gap-2 rounded-full bg-sidebar pl-4 pr-1 text-xs font-semibold text-white print:hidden lg:flex">
               {previewText}
@@ -248,9 +248,9 @@ export function AppShell() {
           <Link
             to="/notifications"
             aria-label={unread > 0 ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi, semua sudah dibaca'}
-            className="relative grid size-12 place-items-center rounded-full bg-surface shadow-card lg:size-11"
+            className="relative grid size-10 place-items-center rounded-full bg-surface shadow-card sm:size-11"
           >
-            <concept.notifications className="size-5" aria-hidden />
+            <concept.notifications className="size-[18px] sm:size-5" aria-hidden />
             {unread > 0 && (
               <span className="absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
                 {unread}
@@ -261,9 +261,9 @@ export function AppShell() {
             to="/profile"
             aria-label={`Profil ${session.name}`}
             title="Profil"
-            className="flex h-12 items-center gap-2 rounded-full bg-surface pl-1.5 pr-4 shadow-card lg:h-11"
+            className="flex size-10 items-center justify-center rounded-full bg-surface shadow-card sm:h-11 sm:w-auto sm:gap-2 sm:pl-1.5 sm:pr-3.5"
           >
-            <span className="grid size-8 place-items-center rounded-full bg-lilac text-sm font-bold">{session.name.charAt(0)}</span>
+            <span className="grid size-8 place-items-center rounded-full bg-lilac text-xs font-bold sm:text-sm">{session.name.charAt(0)}</span>
             <span className="hidden text-xs font-semibold sm:block">{session.role === 'owner' ? 'Owner' : 'Karyawan'}</span>
           </Link>
           <button
@@ -274,7 +274,7 @@ export function AppShell() {
             }}
             aria-label={`Keluar dari akun ${session.name}`}
             title="Keluar"
-            className="grid size-12 place-items-center rounded-full bg-surface shadow-card lg:size-11"
+            className="grid size-10 place-items-center rounded-full bg-surface shadow-card sm:size-11"
           >
             <LogOut className="size-4 text-muted" aria-hidden />
           </button>

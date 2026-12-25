@@ -763,6 +763,34 @@ export function getState(): State {
   return state
 }
 
+/**
+ * Mengosongkan seluruh data transaksi/operasional ke 0 (pelanggan, pesanan, kas, stok, absensi, proyek, audit, sampah)
+ * sambil mempertahankan daftar usaha, tim/karyawan, katalog layanan, produk POS, jadwal shift, dan pengaturan toko.
+ */
+export function resetToZeroState() {
+  emit({
+    ...state,
+    customers: [],
+    orders: [],
+    inventory: [],
+    movements: [],
+    expenses: [],
+    requests: [],
+    audit: [],
+    notifications: [],
+    attendance: [],
+    posSales: [],
+    projects: [],
+    projectBatches: [],
+    projectPayments: [],
+    payrolls: [],
+    incentives: [],
+    trash: [],
+    contactImportBatches: [],
+    cash: [],
+  })
+}
+
 export function getOrder(id: string | undefined): Order | undefined {
   return state.orders.find((o) => o.id === id)
 }

@@ -4,7 +4,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { PrintDialog } from '@/components/PrintDialog'
 import { resetSavedData } from '@/data/persist'
 import { Card, Hint, inputClass, primaryButton, SectionTitle } from '@/components/ui'
-import { updateShop, useStore } from '@/data/store'
+import { resetToZeroState, updateShop, useStore } from '@/data/store'
 import {
   buildLaundryAppPreviewLines,
   buildLaundryAppTestLines,
@@ -48,6 +48,7 @@ export function SettingsPage() {
   const [testOpen, setTestOpen] = useState(false)
   const [previewLatestOpen, setPreviewLatestOpen] = useState(false)
   const [resetOpen, setResetOpen] = useState(false)
+  const [zeroOpen, setZeroOpen] = useState(false)
 
   const [printerCfg, setPrinterCfg] = useState<PrinterConfig>(() => loadPrinterConfig())
   const [autoPrint, setAutoPrintState] = useState(readAutoPrint)
@@ -341,14 +342,36 @@ export function SettingsPage() {
       </div>
 
       <Card>
-        <SectionTitle>Data pratinjau</SectionTitle>
+        <SectionTitle>Reset data uji coba</SectionTitle>
         <p className="text-sm text-muted">
-          Selama backend belum ada, data tersimpan di browser ini saja (tidak dibagi ke perangkat lain). Reset mengembalikan semua data ke data contoh awal.
+          Gunakan <strong>Mulai dari 0</strong> untuk mengosongkan semua pelanggan, pesanan, kas, stok, dan absensi agar Anda dapat menguji fitur satu per satu dari nol (katalog layanan &amp; akun tetap aman).
         </p>
-        <button type="button" onClick={() => setResetOpen(true)} className="btn btn-danger mt-4">
-          Reset data contoh
-        </button>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" onClick={() => setZeroOpen(true)} className="btn btn-danger">
+            Mulai dari 0 (Kosongkan Data)
+          </button>
+          <button type="button" onClick={() => setResetOpen(true)} className="btn btn-secondary">
+            Reset ke data contoh
+          </button>
+        </div>
       </Card>
+
+      {zeroOpen && (
+        <ConfirmDialog
+          title="Kosongkan semua data operasional ke 0?"
+          impacts={[
+            'Pelanggan, pesanan, pembayaran, buku kas (saldo Rp0), stok, absensi, pengajuan, proyek, audit, dan sampah akan dikosongkan.',
+            'Daftar usaha, katalog layanan, produk POS, dan pengaturan toko tetap dipertahankan.',
+          ]}
+          confirmLabel="Kosongkan ke 0"
+          restorable={false}
+          onConfirm={() => {
+            resetToZeroState()
+            setZeroOpen(false)
+          }}
+          onClose={() => setZeroOpen(false)}
+        />
+      )}
 
       {resetOpen && (
         <ConfirmDialog
