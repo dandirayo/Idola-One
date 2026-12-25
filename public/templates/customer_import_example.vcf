@@ -1,0 +1,20 @@
+BEGIN:VCARD
+VERSION:3.0
+FN:Budi Santoso
+N:Santoso;Budi;;;
+TEL;TYPE=CELL:081234567890
+EMAIL:budi@example.com
+ADR;TYPE=HOME:;;Jl. Melati No. 12;Bekasi;;;
+CATEGORIES:Retail
+NOTE:Pelanggan reguler
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Siti Aminah
+N:Aminah;Siti;;;
+TEL;TYPE=CELL:+62 812-2222-2222
+EMAIL:siti@example.com
+ADR;TYPE=HOME:;;Jakarta Timur;;;;
+CATEGORIES:Retail
+NOTE:Langganan kiloan
+END:VCARD

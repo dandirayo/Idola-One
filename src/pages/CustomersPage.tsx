@@ -1,27 +1,35 @@
 import { matches } from '@/lib/search'
+import { CustomerExportDialog } from '@/components/CustomerExportDialog'
 import { GoogleContactsCard } from '@/components/GoogleContactsCard'
 import { pushNewCustomer } from '@/lib/google-contacts'
-import { Pencil, Plus, Search } from 'lucide-react'
+import { Download, Pencil, Plus, Search, Upload, Users } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { DataList } from '@/components/DataList'
 import { DeleteButton } from '@/components/ConfirmDialog'
 import { customerUsage, deleteCustomer } from '@/data/admin'
 import { Card, Hint, inputClass, primaryButton, StatusChip } from '@/components/ui'
+import { useAuth } from '@/lib/auth'
+import { findExistingDuplicateGroups } from '@/lib/contacts'
 import { sanitizeLettersOnlyInput, sanitizePhoneInput } from '@/lib/input-sanitize'
 import { customerPoints } from '@/lib/points'
 import { addCustomer, setCustomerActive, updateCustomer, useStore, type Customer } from '@/data/store'
 
 export function CustomersPage() {
+  const { session } = useAuth()
+  const isOwner = session?.role === 'owner'
   const customers = useStore((s) => s.customers)
   const orders = useStore((s) => s.orders)
 
   const [query, setQuery] = useState('')
   const [showInactive, setShowInactive] = useState(false)
   const [editing, setEditing] = useState<Customer | 'new' | null>(null)
+  const [exportOpen, setExportOpen] = useState(false)
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [error, setError] = useState<string | null>(null)
+
+  const duplicateCount = useMemo(() => (isOwner ? findExistingDuplicateGroups(customers).length : 0), [customers, isOwner])
 
   const orderCount = useMemo(() => {
     const map = new Map<string, number>()
@@ -73,15 +81,35 @@ export function CustomersPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold sm:text-3xl">Pelanggan</h1>
-        <button
-          type="button"
-          onClick={() => open('new')}
-          className="btn btn-accent"
-        >
-          <Plus className="size-4" aria-hidden />
-          Tambah Pelanggan
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => open('new')}
+            className="btn btn-accent"
+          >
+            <Plus className="size-4" aria-hidden />
+            Tambah Pelanggan
+          </button>
+          {isOwner && (
+            <>
+              <Link to="/customers/import" className="btn btn-secondary">
+                <Upload className="size-4" aria-hidden />
+                Import Kontak
+              </Link>
+              <button type="button" onClick={() => setExportOpen(true)} className="btn btn-secondary">
+                <Download className="size-4" aria-hidden />
+                Export Kontak
+              </button>
+              <Link to="/customers/duplicates" className="btn btn-secondary">
+                <Users className="size-4" aria-hidden />
+                Kelola Duplikat{duplicateCount > 0 ? ` (${duplicateCount})` : ''}
+              </Link>
+            </>
+          )}
+        </div>
       </div>
+
+      {exportOpen && <CustomerExportDialog onClose={() => setExportOpen(false)} />}
 
       <Hint>Data pelanggan tersimpan di browser ini sampai backend tersedia.</Hint>
 

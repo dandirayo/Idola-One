@@ -22,6 +22,8 @@ const BusinessManagePage = lazyPage(() => import('@/pages/BusinessManagePage'), 
 const BusinessSelectorPage = lazyPage(() => import('@/pages/BusinessSelectorPage'), 'BusinessSelectorPage')
 const CashbookPage = lazyPage(() => import('@/pages/CashbookPage'), 'CashbookPage')
 const CustomerDetailPage = lazyPage(() => import('@/pages/CustomerDetailPage'), 'CustomerDetailPage')
+const CustomerDuplicatesPage = lazyPage(() => import('@/pages/CustomerDuplicatesPage'), 'CustomerDuplicatesPage')
+const CustomerImportPage = lazyPage(() => import('@/pages/CustomerImportPage'), 'CustomerImportPage')
 const CustomersPage = lazyPage(() => import('@/pages/CustomersPage'), 'CustomersPage')
 const DashboardRoute = lazyPage(() => import('@/pages/DashboardRoute'), 'DashboardRoute')
 const EmployeesPage = lazyPage(() => import('@/pages/EmployeesPage'), 'EmployeesPage')
@@ -64,6 +66,8 @@ export const router = createBrowserRouter([
       { path: 'orders/new', element: withSuspense(<OrderNewPage />) },
       { path: 'orders/:orderId', element: withSuspense(<OrderDetailPage />) },
       { path: 'customers', element: withSuspense(<CustomersPage />) },
+      { path: 'customers/import', element: withSuspense(<CustomerImportPage />) },
+      { path: 'customers/duplicates', element: withSuspense(<CustomerDuplicatesPage />) },
       { path: 'customers/:customerId', element: withSuspense(<CustomerDetailPage />) },
       { path: 'services', element: withSuspense(<ServicesPage />) },
       { path: 'inventory', element: withSuspense(<InventoryPage />) },

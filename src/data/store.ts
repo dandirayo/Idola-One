@@ -71,6 +71,52 @@ export interface Customer {
   name: string
   phone: string
   active: boolean
+  /** Opsional (Contact Phase A-C): nomor kanonik E.164 (+62...), WA, email, alamat, catatan, kategori. */
+  normalizedPhone?: string
+  whatsapp?: string
+  email?: string
+  address?: string
+  note?: string
+  category?: string
+  altPhones?: string[]
+  createdAt?: string
+  updatedAt?: string
+}
+
+export type ContactImportMethod =
+  | 'google_csv'
+  | 'vcf'
+  | 'excel'
+  | 'copy_paste'
+  | 'contact_picker'
+  | 'manual_bulk'
+
+export type ContactImportBatchStatus =
+  | 'DRAFT'
+  | 'VALIDATING'
+  | 'READY'
+  | 'PROCESSING'
+  | 'COMPLETED'
+  | 'PARTIAL'
+  | 'FAILED'
+  | 'CANCELLED'
+
+export interface ContactImportBatch {
+  id: string
+  idempotencyKey: string
+  businessId: string
+  actor: string
+  method: ContactImportMethod
+  sourceLabel: string
+  totalRows: number
+  createdCount: number
+  updatedCount: number
+  skippedCount: number
+  invalidCount: number
+  conflictCount: number
+  status: ContactImportBatchStatus
+  durationMs: number
+  createdAt: string
 }
 
 export interface OrderItem {
@@ -367,6 +413,8 @@ export interface State {
   payrolls: PayrollRow[]
   incentives: IncentiveRow[]
   trash: TrashItem[]
+  /** Riwayat batch impor kontak (Contact Phase A-C, opsional agar backward-compatible dengan snapshot lama). */
+  contactImportBatches?: ContactImportBatch[]
   /** Satu-satunya sumber pergerakan kas. Diisi oleh aksi di bawah, meniru trigger database. */
   cash: CashEntry[]
 }
@@ -631,6 +679,7 @@ const seedState: State = {
   payrolls: [],
   incentives: [],
   trash: [],
+  contactImportBatches: [],
   cash: [
     {
       id: 'cash-opening',
@@ -860,6 +909,198 @@ export function updateCustomer(id: string, name: string, phone: string) {
 /** Nonaktifkan, bukan hapus: riwayat pesanan tetap utuh (hapus lunak). */
 export function setCustomerActive(id: string, active: boolean) {
   emit({ ...state, customers: state.customers.map((c) => (c.id === id ? { ...c, active } : c)) })
+}
+
+export interface BulkImportRowDecision {
+  action: 'import' | 'skip' | 'fill_missing' | 'update_selected' | 'create_separate'
+  name: string
+  phone: string
+  normalizedPhone?: string
+  whatsapp?: string
+  email?: string
+  address?: string
+  note?: string
+  category?: string
+  altPhones?: string[]
+  matchedCustomerId?: string
+  classification: 'NEW' | 'EXACT_MATCH' | 'PHONE_MATCH' | 'POSSIBLE_DUPLICATE' | 'CONFLICT' | 'INVALID' | 'INCOMPLETE'
+}
+
+export interface ExecuteContactImportInput {
+  idempotencyKey: string
+  businessId: string
+  actor: string
+  method: ContactImportMethod
+  sourceLabel: string
+  rows: BulkImportRowDecision[]
+}
+
+/**
+ * Eksekusi batch impor kontak secara idempotent & non-destruktif:
+ * - Tidak pernah menghapus pelanggan existing atau mengganti customer.id.
+ * - Tidak pernah menyentuh orders, payments, cash, inventory, atau attendance.
+ * - Retry dengan idempotencyKey yang sama mengembalikan batch sebelumnya tanpa membuat duplikasi.
+ */
+export function executeContactImportBatch(input: ExecuteContactImportInput): {
+  batch: ContactImportBatch
+  createdCustomers: Customer[]
+  replayed: boolean
+} {
+  const existingBatches = state.contactImportBatches ?? []
+  const idem = input.idempotencyKey.trim()
+  if (idem) {
+    const prev = existingBatches.find((b) => b.idempotencyKey === idem)
+    if (prev) {
+      return { batch: prev, createdCustomers: [], replayed: true }
+    }
+  }
+
+  const startedAt = Date.now()
+  const nowIso = new Date().toISOString()
+  const nextCustomers = [...state.customers]
+  const createdCustomers: Customer[] = []
+  let updatedCount = 0
+  let skippedCount = 0
+  let invalidCount = 0
+  let conflictCount = 0
+
+  for (const row of input.rows) {
+    if (row.classification === 'INVALID' || row.classification === 'INCOMPLETE') {
+      invalidCount++
+    }
+    if (row.classification === 'CONFLICT' || row.classification === 'PHONE_MATCH') {
+      conflictCount++
+    }
+    if (row.action === 'skip') {
+      skippedCount++
+      continue
+    }
+
+    const cleanName = row.name.trim()
+    const cleanPhone = row.phone.replace(/[^\d+]/g, '')
+    if (!cleanName || cleanPhone.replace(/\D/g, '').length < 8) {
+      invalidCount++
+      skippedCount++
+      continue
+    }
+
+    if ((row.action === 'fill_missing' || row.action === 'update_selected') && row.matchedCustomerId) {
+      const idx = nextCustomers.findIndex((c) => c.id === row.matchedCustomerId)
+      if (idx >= 0) {
+        const cur = nextCustomers[idx]
+        const patch: Partial<Customer> = { updatedAt: nowIso }
+        if (row.action === 'fill_missing') {
+          if (!cur.normalizedPhone && row.normalizedPhone) patch.normalizedPhone = row.normalizedPhone
+          if (!cur.whatsapp && row.whatsapp) patch.whatsapp = row.whatsapp
+          if (!cur.email && row.email) patch.email = row.email
+          if (!cur.address && row.address) patch.address = row.address
+          if (!cur.note && row.note) patch.note = row.note
+          if (!cur.category && row.category) patch.category = row.category
+        } else {
+          // update_selected: perbarui field opsional yang terisi dengan persetujuan eksplisit, TIDAK pernah ubah id
+          if (row.normalizedPhone) patch.normalizedPhone = row.normalizedPhone
+          if (row.whatsapp) patch.whatsapp = row.whatsapp
+          if (row.email) patch.email = row.email
+          if (row.address) patch.address = row.address
+          if (row.note) patch.note = row.note
+          if (row.category) patch.category = row.category
+        }
+        nextCustomers[idx] = { ...cur, ...patch }
+        updatedCount++
+        continue
+      }
+    }
+
+    // import atau create_separate -> buat pelanggan baru dengan ID unik baru
+    const created: Customer = {
+      id: uid('c'),
+      name: cleanName,
+      phone: cleanPhone,
+      active: true,
+      ...(row.normalizedPhone ? { normalizedPhone: row.normalizedPhone } : {}),
+      ...(row.whatsapp ? { whatsapp: row.whatsapp } : {}),
+      ...(row.email ? { email: row.email } : {}),
+      ...(row.address ? { address: row.address } : {}),
+      ...(row.note ? { note: row.note } : {}),
+      ...(row.category ? { category: row.category } : {}),
+      ...(row.altPhones?.length ? { altPhones: row.altPhones } : {}),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    }
+    nextCustomers.push(created)
+    createdCustomers.push(created)
+  }
+
+  const durationMs = Math.max(1, Date.now() - startedAt)
+  const batchId = uid('imp')
+  const status: ContactImportBatchStatus =
+    createdCustomers.length === 0 && updatedCount === 0 && invalidCount > 0
+      ? 'FAILED'
+      : invalidCount > 0 || skippedCount > 0
+        ? (createdCustomers.length > 0 || updatedCount > 0 ? 'PARTIAL' : 'COMPLETED')
+        : 'COMPLETED'
+
+  const batch: ContactImportBatch = {
+    id: batchId,
+    idempotencyKey: idem || batchId,
+    businessId: input.businessId,
+    actor: input.actor,
+    method: input.method,
+    sourceLabel: input.sourceLabel.slice(0, 120),
+    totalRows: input.rows.length,
+    createdCount: createdCustomers.length,
+    updatedCount,
+    skippedCount,
+    invalidCount,
+    conflictCount,
+    status,
+    durationMs,
+    createdAt: nowIso,
+  }
+
+  // Audit log agregat saja (ZERO PII: tidak menyimpan nama/nomor/email pelanggan di log!)
+  const auditEntry: AuditEntry = {
+    id: uid('aud'),
+    at: nowIso,
+    actor: input.actor,
+    entity: 'Pelanggan',
+    entityId: batchId,
+    entityLabel: `Import Kontak (${input.method})`,
+    action: 'Bulk Import Kontak',
+    before: `${state.customers.length} pelanggan`,
+    after: `${nextCustomers.length} pelanggan (+${createdCustomers.length} baru, ${updatedCount} diperbarui, ${skippedCount} dilewati)`,
+  }
+
+  emit({
+    ...state,
+    customers: nextCustomers,
+    contactImportBatches: [batch, ...existingBatches].slice(0, 100),
+    audit: [auditEntry, ...state.audit],
+  })
+
+  return { batch, createdCustomers, replayed: false }
+}
+
+/** Catat aktivitas ekspor kontak pelanggan ke Audit Log (agregat saja, ZERO PII). */
+export function recordCustomerExportAudit(input: {
+  actor: string
+  format: 'csv' | 'google_csv' | 'xlsx' | 'vcf'
+  count: number
+  filterSummary: string
+}) {
+  const nowIso = new Date().toISOString()
+  const auditEntry: AuditEntry = {
+    id: uid('aud'),
+    at: nowIso,
+    actor: input.actor,
+    entity: 'Pelanggan',
+    entityId: uid('exp'),
+    entityLabel: `Export Kontak (${input.format.toUpperCase()})`,
+    action: 'Export Kontak Pelanggan',
+    before: input.filterSummary,
+    after: `${input.count} kontak diekspor (${input.format.toUpperCase()}, tanpa data keuangan)`,
+  }
+  emit({ ...state, audit: [auditEntry, ...state.audit] })
 }
 
 function validateService(name: string, price: number) {
