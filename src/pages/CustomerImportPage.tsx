@@ -754,9 +754,10 @@ export function CustomerImportPage() {
                         {r.phone.canonical && <span className="mt-0.5 block font-mono text-[11px] text-muted">{r.phone.canonical}</span>}
                       </td>
                       <td className="py-2 pr-2">
-                        <StatusChip tone={r.classification === 'NEW' ? 'lime' : r.classification === 'INVALID' || r.classification === 'INCOMPLETE' ? 'peach' : 'cream'}>
-                          {CLASS_LABEL[r.classification]}
-                        </StatusChip>
+                        <StatusChip
+                          tone={r.classification === 'NEW' ? 'lime' : r.classification === 'INVALID' || r.classification === 'INCOMPLETE' ? 'peach' : 'cream'}
+                          label={CLASS_LABEL[r.classification]}
+                        />
                       </td>
                       <td className="py-2 pr-2 text-xs text-muted">
                         {r.reasons.join(' ') || 'Siap diimpor.'}

@@ -100,7 +100,7 @@ export function CustomerDuplicatesPage() {
                           </p>
                         </div>
                         <div className="flex items-center gap-2">
-                          <StatusChip tone={c.active ? 'lime' : 'peach'}>{c.active ? 'Aktif' : 'Nonaktif'}</StatusChip>
+                          <StatusChip tone={c.active ? 'lime' : 'peach'} label={c.active ? 'Aktif' : 'Nonaktif'} />
                           <button type="button" onClick={() => setCustomerActive(c.id, !c.active)} className="btn btn-secondary btn-sm">
                             {c.active ? 'Nonaktifkan' : 'Aktifkan'}
                           </button>
@@ -136,9 +136,7 @@ export function CustomerDuplicatesPage() {
                         {dtFmt.format(new Date(b.createdAt))} · Oleh {b.actor} · Sumber: {b.sourceLabel || '-'} · {b.durationMs} ms
                       </p>
                     </div>
-                    <StatusChip tone={b.status === 'COMPLETED' ? 'lime' : b.status === 'PARTIAL' ? 'cream' : 'peach'}>
-                      {b.status}
-                    </StatusChip>
+                    <StatusChip tone={b.status === 'COMPLETED' ? 'lime' : b.status === 'PARTIAL' ? 'cream' : 'peach'} label={b.status} />
                   </div>
                   <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs sm:grid-cols-6">
                     <div className="rounded-xl bg-canvas p-2">
