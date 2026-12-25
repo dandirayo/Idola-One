@@ -7,7 +7,7 @@ import { payIncentive, payWeeklySalary } from '@/data/payroll'
 import { useStore } from '@/data/store'
 import { formatQty, formatRupiah } from '@/lib/format'
 import { paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
-import { weekRangeLabel, weekStartKey } from '@/lib/payroll'
+import { computeWeeklyPayrollSummary, weekRangeLabel, weekStartKey } from '@/lib/payroll'
 
 type Tab = 'salary' | 'incentive'
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
@@ -16,6 +16,8 @@ export function PayrollPage() {
   const employees = useStore((s) => s.employees)
   const payrolls = useStore((s) => s.payrolls)
   const incentives = useStore((s) => s.incentives)
+  const attendance = useStore((s) => s.attendance)
+  const requests = useStore((s) => s.requests)
 
   const [tab, setTab] = useState<Tab>('salary')
   const [week, setWeek] = useState(() => weekStartKey(new Date()))
@@ -109,50 +111,110 @@ export function PayrollPage() {
             </button>
           </div>
 
-          <ul className="space-y-3">
-            {employees
-              .filter((e) => e.active)
-              .map((e) => {
-                const paid = payrolls.find((p) => p.employeeId === e.id && p.weekStart === week)
-                return (
-                  <li key={e.id} className="flex flex-wrap items-center gap-3 rounded-card bg-surface p-4 shadow-card">
-                    <div className="min-w-0 flex-1 basis-40">
-                      <p className="font-semibold">{e.name}</p>
-                      <p className="text-xs text-muted">
-                        {e.position} · {formatRupiah(e.weeklySalary)} / minggu
-                      </p>
+          {(() => {
+            const activeEmployees = employees.filter((e) => e.active)
+            const rows = activeEmployees.map((e) => ({
+              employee: e,
+              paid: payrolls.find((p) => p.employeeId === e.id && p.weekStart === week),
+              summary: computeWeeklyPayrollSummary(e, week, attendance, requests, incentives),
+            }))
+            const unpaidTotal = rows.filter((r) => !r.paid).reduce((s, r) => s + r.summary.netPay, 0)
+            const totalOvertime = rows.reduce((s, r) => s + r.summary.overtimeBonus, 0)
+            const totalDayOff = rows.reduce((s, r) => s + r.summary.dayOffWorkBonus, 0)
+            const totalAdvance = rows.reduce((s, r) => s + r.summary.cashAdvanceDeduction, 0)
+
+            return (
+              <>
+                <Card variant="dark" className="p-4">
+                  <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-semibold text-lime">Hitung-hitungan Akhir Minggu Ini</p>
+                      <p className="mt-1 text-2xl font-bold tabular-nums">{formatRupiah(unpaidTotal)}</p>
+                      <p className="mt-0.5 text-xs text-white/70">Total gaji bersih belum dibayar ({rows.filter((r) => !r.paid).length} karyawan)</p>
                     </div>
-                    {paid ? (
-                      <>
-                        <span className="text-right text-sm">
-                          <StatusChip label="Dibayar" tone="lime" />
-                          <span className="block text-xs text-muted">
-                            {formatRupiah(paid.amount)} · {dateTime.format(new Date(paid.at))}
+                    <div className="flex flex-wrap gap-3 text-xs text-white/80">
+                      <span>Lembur: +{formatRupiah(totalOvertime)}</span>
+                      <span>Masuk libur: +{formatRupiah(totalDayOff)}</span>
+                      <span>Kasbon: −{formatRupiah(totalAdvance)}</span>
+                    </div>
+                  </div>
+                </Card>
+
+                <ul className="space-y-3">
+                  {rows.map(({ employee: e, paid, summary }) => (
+                    <li key={e.id} className="space-y-3 rounded-card bg-surface p-4 shadow-card">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <div className="min-w-0 flex-1 basis-40">
+                          <p className="font-semibold">{e.name}</p>
+                          <p className="text-xs text-muted">
+                            {e.position} · Gaji pokok {formatRupiah(summary.baseSalary)} / minggu
+                          </p>
+                        </div>
+                        {paid ? (
+                          <>
+                            <span className="text-right text-sm">
+                              <StatusChip label="Dibayar" tone="lime" />
+                              <span className="block text-xs text-muted">
+                                {formatRupiah(paid.amount)} · {dateTime.format(new Date(paid.at))}
+                              </span>
+                            </span>
+                            <DeleteButton
+                              label={`Batalkan gaji ${e.name}`}
+                              title={`Batalkan gaji ${e.name} minggu ini?`}
+                              impacts={[`Kas keluar ${formatRupiah(paid.amount)} dibalik.`, 'Minggu ini bisa dibayar ulang.']}
+                              reasonRequired
+                              confirmLabel="Batalkan Gaji"
+                              onConfirm={(reason) => cancelPayroll(paid.id, reason)}
+                            />
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => run(() => payWeeklySalary(e.id, week, summary.netPay, method))}
+                            aria-label={`Bayar gaji bersih ${e.name} ${formatRupiah(summary.netPay)}`}
+                            className="btn btn-primary btn-sm"
+                          >
+                            Bayar {formatRupiah(summary.netPay)}
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 rounded-2xl bg-canvas p-3 text-xs sm:grid-cols-4">
+                        <div>
+                          <span className="block text-muted">Gaji pokok</span>
+                          <span className="font-semibold tabular-nums">{formatRupiah(summary.baseSalary)}</span>
+                        </div>
+                        <div>
+                          <span className="block text-muted">Lembur ({summary.overtimeCount}×)</span>
+                          <span className={`font-semibold tabular-nums ${summary.overtimeBonus > 0 ? 'text-success' : ''}`}>
+                            +{formatRupiah(summary.overtimeBonus)}
                           </span>
-                        </span>
-                        <DeleteButton
-                          label={`Batalkan gaji ${e.name}`}
-                          title={`Batalkan gaji ${e.name} minggu ini?`}
-                          impacts={[`Kas keluar ${formatRupiah(paid.amount)} dibalik.`, 'Minggu ini bisa dibayar ulang.']}
-                          reasonRequired
-                          confirmLabel="Batalkan Gaji"
-                          onConfirm={(reason) => cancelPayroll(paid.id, reason)}
-                        />
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => run(() => payWeeklySalary(e.id, week, e.weeklySalary, method))}
-                        aria-label={`Bayar gaji ${e.name} ${formatRupiah(e.weeklySalary)}`}
-                        className="btn btn-primary btn-sm"
-                      >
-                        Bayar {formatRupiah(e.weeklySalary)}
-                      </button>
-                    )}
-                  </li>
-                )
-              })}
-          </ul>
+                        </div>
+                        <div>
+                          <span className="block text-muted">Masuk libur ({summary.dayOffWorkCount}×)</span>
+                          <span className={`font-semibold tabular-nums ${summary.dayOffWorkBonus > 0 ? 'text-success' : ''}`}>
+                            +{formatRupiah(summary.dayOffWorkBonus)}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="block text-muted">Kasbon ({summary.cashAdvanceCount}×)</span>
+                          <span className={`font-semibold tabular-nums ${summary.cashAdvanceDeduction > 0 ? 'text-danger' : ''}`}>
+                            −{formatRupiah(summary.cashAdvanceDeduction)}
+                          </span>
+                        </div>
+                      </div>
+
+                      {summary.unpaidIncentiveTotal > 0 && (
+                        <p className="text-xs text-muted">
+                          Catatan: masih ada {summary.unpaidIncentiveCount} insentif item belum dibayar ({formatRupiah(summary.unpaidIncentiveTotal)}) di tab Insentif.
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )
+          })()}
         </div>
       ) : (
         <div className="space-y-5" role="tabpanel" aria-label="Insentif">

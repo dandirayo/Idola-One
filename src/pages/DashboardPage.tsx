@@ -116,6 +116,38 @@ export function DashboardPage() {
       <div className="min-w-0 space-y-6">
         <h1 className="text-2xl font-bold sm:text-3xl">Selamat datang kembali, {session?.name}</h1>
 
+        <section aria-label="Aksi cepat operasional" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Link to="/orders/new" className="flex items-center gap-3 rounded-card bg-surface p-3.5 shadow-card card-hover">
+            <IconChip icon={Plus} tone="peach" />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-bold">Pesanan Baru</span>
+              <span className="block truncate text-xs text-muted">Terima cucian</span>
+            </span>
+          </Link>
+          <Link to="/cashbook?new=expense" className="flex items-center gap-3 rounded-card bg-surface p-3.5 shadow-card card-hover">
+            <IconChip icon={concept.cash} tone="cream" />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-bold">Pengeluaran</span>
+              <span className="block truncate text-xs text-muted">Gas, plastik, dll.</span>
+            </span>
+          </Link>
+          <Link to="/payroll" className="flex items-center gap-3 rounded-card bg-surface p-3.5 shadow-card card-hover">
+            <IconChip icon={concept.payroll} tone="lime" />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-bold">Hitung Akhir</span>
+              <span className="block truncate text-xs text-muted">Gaji &amp; lembur</span>
+            </span>
+          </Link>
+          <Link to="/requests/review" className="flex items-center gap-3 rounded-card bg-surface p-3.5 shadow-card card-hover">
+            <IconChip icon={concept.requests} tone="lilac" />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-bold">Pengajuan</span>
+              <span className="block truncate text-xs text-muted">
+                {pendingRequests > 0 ? `${pendingRequests} menunggu` : 'Lembur & izin'}
+              </span>
+            </span>
+          </Link>
+        </section>
 
         <section aria-label="Ringkasan" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
           <Kpi to="/orders" icon={concept.orders} tone="peach" label="Pesanan hari ini" value={String(kpis.ordersToday)} />

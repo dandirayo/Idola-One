@@ -81,11 +81,11 @@ export function EmployeeHomePage() {
         </SectionTitle>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <Action to="/orders/new" icon={Plus} label="Pesanan Baru" />
-          <Action to="/customers" icon={concept.customers} label="Pelanggan" />
+          <Action to="/requests/new?type=expense" icon={concept.cash} label="Pengeluaran (Gas/Plastik)" />
+          <Action to="/requests/new?group=shift&type=overtime" icon={concept.shifts} label="Ajukan Lembur (+20rb)" />
           <Action to="/orders" icon={concept.orders} label="Pesanan" />
-          <Action to="/inventory" icon={concept.stock} label="Pakai Stok" />
-          <Action to="/attendance/me" icon={concept.attendance} label="Absensi" />
-          <Action to="/reports/payments" icon={concept.receivable} label="Laporan Pembayaran" />
+          <Action to="/customers" icon={concept.customers} label="Pelanggan" />
+          <Action to="/shifts/me" icon={concept.attendance} label="Jadwal & Libur" />
         </div>
       </section>
 

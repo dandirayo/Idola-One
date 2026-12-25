@@ -1,5 +1,6 @@
 import { DataList } from '@/components/DataList'
 import { useMemo, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router'
 import { CashRowActions } from '@/components/CashRowActions'
 import { useAuth } from '@/lib/auth'
 import { ManualCashForm } from '@/components/ManualCashForm'
@@ -14,14 +15,23 @@ import { paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
 const dateTime = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const INITIAL_ROWS = 10
 
+const QUICK_EXPENSES = [
+  { label: 'Gas LPG', description: 'Beli Gas LPG', category: 'Gas & Listrik' },
+  { label: 'Plastik', description: 'Beli Plastik Kemasan', category: 'Kemasan' },
+  { label: 'Deterjen / Parfum', description: 'Beli Deterjen / Parfum', category: 'Bahan Cuci' },
+  { label: 'Listrik / Air', description: 'Bayar Listrik / Air', category: 'Gas & Listrik' },
+  { label: 'Bensin / Parkir', description: 'Bensin / Parkir Operasional', category: 'Operasional' },
+] as const
+
 export function CashbookPage() {
+  const [params] = useSearchParams()
   const cash = useStore((s) => s.cash)
   const isOwner = useAuth().session?.role === 'owner'
 
   const [period, setPeriod] = useState(() => initialPeriod('today'))
   const periodText = choiceLabel(period)
   const [showAll, setShowAll] = useState(false)
-  const [formOpen, setFormOpen] = useState(false)
+  const [formOpen, setFormOpen] = useState(() => params.get('new') === 'expense')
   const [manualOpen, setManualOpen] = useState(false)
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState('Operasional')
@@ -85,7 +95,25 @@ export function CashbookPage() {
       <Hint>Kas masuk terisi otomatis dari pembayaran pesanan, kas keluar dari pengeluaran dan pembelian stok.</Hint>
 
       {formOpen && (
-        <Card>
+        <Card className="space-y-3">
+          <div>
+            <p className="text-xs font-semibold text-muted">Pilih cepat pengeluaran rutin</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {QUICK_EXPENSES.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => {
+                    setDescription(preset.description)
+                    setCategory(preset.category)
+                  }}
+                  className="btn btn-outline btn-sm"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <form onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
             <label className="block text-sm font-semibold lg:col-span-2">
               Deskripsi

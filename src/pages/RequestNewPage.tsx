@@ -195,6 +195,27 @@ export function RequestNewPage() {
 
           {type === 'expense' && (
             <div className="grid gap-3">
+              <div>
+                <p className="text-xs font-semibold text-muted">Pilih cepat pengeluaran rutin</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {[
+                    { label: 'Gas LPG', purpose: 'Beli Gas LPG' },
+                    { label: 'Plastik', purpose: 'Beli Plastik Kemasan' },
+                    { label: 'Deterjen / Parfum', purpose: 'Beli Deterjen / Parfum' },
+                    { label: 'Listrik / Air', purpose: 'Bayar Listrik / Air' },
+                    { label: 'Bensin / Parkir', purpose: 'Bensin / Parkir Operasional' },
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => set({ purpose: preset.purpose })}
+                      className="btn btn-outline btn-sm"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <label className="block text-sm font-semibold">
                 Jenis biaya
                 <select value={f.expenseKind} onChange={(e) => set({ expenseKind: e.target.value })} className={`${inputClass} mt-1.5`}>
@@ -205,7 +226,7 @@ export function RequestNewPage() {
               </label>
               <label className="block text-sm font-semibold">
                 Tujuan penggunaan
-                <textarea value={f.purpose ?? ''} onChange={(e) => set({ purpose: e.target.value })} rows={2} placeholder="Contoh: Membeli plastik kemasan" className="field field-area mt-1.5" />
+                <textarea value={f.purpose ?? ''} onChange={(e) => set({ purpose: e.target.value })} rows={2} placeholder="Contoh: Beli Gas LPG / Plastik kemasan" className="field field-area mt-1.5" />
               </label>
               <p className="text-xs text-muted">Untuk biaya yang perlu persetujuan. Jangan ajukan ulang biaya yang sudah dicatat atau diganti.</p>
             </div>
