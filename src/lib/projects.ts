@@ -5,17 +5,19 @@ export type RateType = 'kg' | 'pcs'
 export interface ProjectBatch {
   pcs: number
   kg: number
+  sacks?: number
 }
 
 export interface ProjectRate {
   rateType: RateType
   rate: number // Rupiah per kg atau per pcs
+  deliveryDeduction?: number // Potongan biaya antar-jemput (misal Lalamove) dalam Rp
 }
 
 const toTenths = (n: number) => Math.round(n * 10)
 
 /**
- * Tagihan berjalan dari semua batch, dibulatkan ke atas ke kelipatan Rp1.000
+ * Tagihan kotor dari semua batch, dibulatkan ke atas ke kelipatan Rp1.000
  * (sama dengan aturan pesanan biasa). Tarif per kg memakai berat aktual,
  * tarif per pcs memakai jumlah pcs.
  */
@@ -25,6 +27,13 @@ export function billedAmount(project: ProjectRate, batches: ProjectBatch[]): num
     0,
   )
   return Math.ceil((units * project.rate) / 10000) * 1000
+}
+
+/** Tagihan bersih proyek setelah dikurangi potongan antar-jemput (misal Lalamove). */
+export function netBilledAmount(project: ProjectRate, batches: ProjectBatch[]): number {
+  const gross = billedAmount(project, batches)
+  const deduction = Math.max(0, Math.round(project.deliveryDeduction ?? 0))
+  return Math.max(0, gross - deduction)
 }
 
 /** Kemajuan dalam persen berdasarkan akumulasi pcs terhadap target. Tidak melebihi 100. */

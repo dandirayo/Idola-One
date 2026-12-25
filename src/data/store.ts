@@ -328,6 +328,11 @@ export interface Project {
   note: string
   status: 'active' | 'done'
   createdAt: string
+  /** Opsional (Proyek borongan / thrifting): jumlah karung, kali antar Lalamove, potongan biaya Lalamove (Rp). */
+  sacks?: number
+  deliveryTrips?: number
+  deliveryDeduction?: number
+  reportedBy?: string
 }
 
 export interface ProjectBatchRow {
@@ -336,6 +341,7 @@ export interface ProjectBatchRow {
   date: string
   pcs: number
   kg: number
+  sacks?: number
 }
 
 export interface ProjectPaymentRow {

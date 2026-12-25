@@ -67,6 +67,7 @@ const allowed: Record<string, string[]> = {
     '/customers',
     '/services',
     '/inventory',
+    '/projects',
     '/reports/payments',
     '/requests/me',
     '/requests/new',

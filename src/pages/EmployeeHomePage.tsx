@@ -102,6 +102,12 @@ export function EmployeeHomePage() {
               </Link>
             </li>
           ))}
+          <li>
+            <Link to="/projects" className="flex min-h-12 items-center justify-between gap-3">
+              <span className="font-semibold">Lapor Proyek (Karung / Lalamove)</span>
+              <ChevronRight className="size-4 text-muted" aria-hidden />
+            </Link>
+          </li>
         </ul>
       </Card>
 
