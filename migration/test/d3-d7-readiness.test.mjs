@@ -7,7 +7,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { runLocalMigration } from '../lib/engine.mjs'
-import { adaptLaundryAppTables } from '../lib/sql-adapter.mjs'
+import { adaptLaundryAppTables, LAUNDRYAPP_35_TABLES } from '../lib/sql-adapter.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(__dirname, '../..')
@@ -87,6 +87,29 @@ test('SQL Adapter memetakan schema asli LaundryApp & mendeteksi mismatch paid_am
   assert.equal(dataset.attachments.length, 1)
   assert.equal(adapterWarnings.some((w) => w.id === 'WARN-PAID-MISMATCH-ord-2'), true)
   assert.equal(adapterWarnings.some((w) => w.id === 'WARN-ATT-PHOTO-att-2'), true)
+})
+
+test('SQL Adapter mendukung penuh 35 tabel LaundryApp (B2B, POS, Loyalty, Archive) & deteksi dual cash ledger', () => {
+  assert.equal(LAUNDRYAPP_35_TABLES.length, 35)
+  const { dataset, adapterWarnings, tableCoverage } = adaptLaundryAppTables({
+    shops: [{ id: 'shop-1', name: 'Idola Laundry' }],
+    businesses: [{ id: 'biz-pos-1', shop_id: 'shop-1', name: 'Idola Drink', kind: 'beverage', status: 'active' }],
+    cashbook_entries: [{ id: 'cb-1', shop_id: 'shop-1', type: 'IN', amount: 50000, method: 'Tunai', created_at: '2026-12-20T08:00:00Z' }],
+    cash_transactions: [{ id: 'ct-1', shop_id: 'shop-1', type: 'IN', amount: 40000, method: 'Tunai', created_at: '2026-12-20T08:00:00Z' }],
+    cash_closings: [{ id: 'cc-1', shop_id: 'shop-1', business_date: '2026-12-20', expected_balance: 50000, actual_balance: 50000, difference: 0 }],
+    laundry_projects: [{ id: 'prj-1', shop_id: 'shop-1', title: 'Hotel A', status: 'active' }],
+    pos_sales: [{ id: 'pos-1', business_id: 'biz-pos-1', sale_number: 'POS-001', total: 15000, payment_method: 'QRIS' }],
+    customer_point_balances: [{ customer_id: 'cust-1', shop_id: 'shop-1', points: 25 }],
+    database_repair_archive: [{ id: 'arc-1', repair_batch: 'b1', source_table: 'orders', source_id: 'o1' }],
+  })
+  assert.equal(tableCoverage.totalSupportedTables, 35)
+  assert.equal(dataset.businesses.length, 2)
+  assert.equal(dataset.extended.cash_closings.length, 1)
+  assert.equal(dataset.extended.laundry_projects.length, 1)
+  assert.equal(dataset.extended.pos_sales.length, 1)
+  assert.equal(dataset.extended.customer_point_balances.length, 1)
+  assert.equal(dataset.extended.database_repair_archive.length, 1)
+  assert.equal(adapterWarnings.some((w) => w.id === 'WARN-DUAL-CASH-LEDGER'), true)
 })
 
 test('Pipeline D3→D7 penuh: Dry Run, Crash-Resume, Idempotency, Read-Only RECONCILE & Production Guard', () => {

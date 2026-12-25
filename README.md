@@ -1,39 +1,38 @@
-# Idola One Web
+# Idola One
 
-Aplikasi web operasional dan kasir multi-usaha untuk Idola Laundry. Menggantikan aplikasi Android Flutter dan dashboard owner dari repo `LaundryApp`, dengan backend di server sendiri.
+Aplikasi web operasional dan kasir multi-usaha (**Idola Laundry + POS Minuman**) yang menggantikan aplikasi Android Flutter dan dashboard admin dari repositori lama `LaundryApp`, dengan target **100% self-hosted di VPS pribadi (`dandi-vps`) tanpa ketergantungan Supabase**.
 
-## Status
+## Dokumentasi Utama (Single Source of Truth)
 
-**Fase 2 (operasional) dan sebagian Fase 3, hanya sisi tampilan.** Belum ada backend, login sungguhan, atau data nyata. Semua halaman berjalan dengan **data contoh di memori** yang hilang saat halaman dimuat ulang (`src/data/store.ts` dan modul di `src/data/`).
+Seluruh dokumentasi arsitektur, bisnis, keamanan, migrasi, printer Bluetooth ESC/POS, dan operasional terpusat di folder [`docs/`](docs/README.md):
 
-Yang sudah ada, menurut peran dan usaha yang dipilih:
+- [Documentation Portal (`docs/README.md`)](docs/README.md)
+- [Documentation Index (`docs/DOCUMENTATION_INDEX.md`)](docs/DOCUMENTATION_INDEX.md)
+- [Progress Tracker (`docs/PROGRESS_TRACKER.md`)](docs/PROGRESS_TRACKER.md)
+- [Decision Log (`docs/DECISION_LOG.md`)](docs/DECISION_LOG.md)
+- [Production Readiness (`docs/PRODUCTION_READINESS.md`)](docs/PRODUCTION_READINESS.md)
+- [AI Agent Handoff (`docs/17-ai-context/ai-handoff.md`)](docs/17-ai-context/ai-handoff.md)
+- [Server Phase D3 Audit Report](docs/development/development-7/server-phase-d3-audit-report.md) & [Daftar Belum Selesai (`not-yet.md`)](docs/development/development-7/not-yet.md)
+- [Security Policy (`SECURITY.md`)](SECURITY.md) & [Agent Guidelines (`AGENTS.md`)](AGENTS.md)
 
-- **Owner (laundry):** Beranda, Pesanan (buat, detail, status, pembayaran, koreksi dan pembatalan pembayaran, hapus pesanan, ubah layanan kiloan, WhatsApp, cetak nota/label/bukti), Pelanggan (dengan poin), Layanan & Harga, Stok, Proyek B2B, Pengajuan, Tim, Jadwal Shift, Absensi, Buku Kas (dengan kas manual), Gaji & Insentif, Laporan (dengan ekspor CSV), Audit, Kelola Usaha, Pengaturan, dan Notifikasi.
-- **Karyawan laundry:** Beranda karyawan, Pesanan, Pelanggan, Layanan (lihat saja), Stok (pakai), Absensi selfie, Jadwal Saya, Pengajuan Saya (termasuk Lupa Absen), dan Laporan Pembayaran.
-- **Usaha minuman (POS):** Ringkasan dan hari berjualan, Kasir, dan Produk.
+## Menjalankan Secara Lokal
 
-Yang belum terbukti: kamera sungguhan, cetak ke printer fisik, unduhan CSV, dan hasil CI di GitHub. Owner juga bisa menghapus atau membatalkan data (dengan konfirmasi, alasan wajib untuk uang, kas dibalik, dan jejak Audit); yang dihapus masuk **Sampah** dan bisa dipulihkan. Daftar utama punya empat mode tampilan (Normal, Tabel, List kecil, Grid detail). Data pratinjau tersimpan di `localStorage` browser (bukan database bersama) dan bisa direset di Pengaturan. Rincian status tiap tugas ada di [Implementation Plan](docs/03-IMPLEMENTATION-PLAN.md).
-
-## Menjalankan secara lokal
-
-Butuh Node.js (diuji dengan v24).
+Membutuhkan Node.js 22+ (diuji pada Node.js v24):
 
 ```bash
 npm install
 npm run dev
 ```
 
-Perintah lain: `npm run lint`, `npm test`, `npm run build`.
+Perintah verifikasi:
 
-Audit visual (butuh `npm run dev` berjalan): `node scripts/audit-shots.mjs <nama-folder>` memotret semua halaman di tiga ukuran, dan `node scripts/audit-measure.mjs` mengukur tinggi tombol dan field. Foto tidak ikut Git (`audit/screenshots/`), laporan ada di `audit/`.
+```bash
+npm run lint && npm test && npm run build
+node --test migration/test/d3-d7-readiness.test.mjs server/test/api.test.mjs
+```
 
-Masuk pada mode pratinjau dengan memilih orang (Owner atau karyawan), tanpa password. Jangan dipakai di produksi.
+## Prinsip Inti
 
-## Dokumen
-
-1. [Product Requirements Document](docs/01-PRD.md): tujuan, stack, kebutuhan, aturan bisnis, fase rilis
-2. [Application Flow](docs/02-APPFLOW.md): diagram alur, perbedaan dengan Android, peta halaman per peran
-3. [Implementation Plan](docs/03-IMPLEMENTATION-PLAN.md): tugas per fase dengan status, gerbang, pengujian, catatan keputusan
-4. [Backend, Hosting, dan Repo](docs/04-BACKEND.md): keputusan backend, hosting bertahap, branch, printer
-5. [Sistem Desain](docs/05-DESIGN-SYSTEM.md): warna, bentuk, tombol, ikon, komponen, responsif, audit visual
-6. [Ubah dan Hapus oleh Owner](docs/06-ADMIN-CRUD.md): aturan, dialog konfirmasi, status pengerjaan
+- **100% Self-Hosted**: PostgreSQL 16 + Node.js API + Private Filesystem Storage di `dandi-vps`, tanpa Supabase Cloud (`ADR-002`).
+- **Exact Receipt Parity**: Format dan ukuran nota Bluetooth thermal ESC/POS identik dengan `LaundryApp` ([`docs/20-printing/`](docs/20-printing/golden-receipt-reference.md)).
+- **Data Preservation**: Seluruh histori transaksi, pembayaran, kas, pelanggan, absensi, dan stok dipertahankan tanpa hitung ulang nominal historis.

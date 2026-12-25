@@ -1,14 +1,28 @@
 /**
- * Idola One — LaundryApp PostgreSQL (35-Table Schema) to Legacy Engine Adapter
+ * Idola One — LaundryApp PostgreSQL (Full 35-Table Schema) to Migration Engine Adapter
  *
  * Tujuan:
- * - Mengonversi baris hasil ekspor read-only dari tabel asli `LaundryApp/supabase/migrations/`
- *   menjadi format dataset yang dipahami `migration/lib/engine.mjs`.
+ * - Mengonversi baris hasil ekspor read-only dari SELURUH 35 tabel asli
+ *   `LaundryApp/supabase/migrations/` menjadi format dataset yang dipahami
+ *   `migration/lib/engine.mjs` tanpa kehilangan satu tabel pun (`dataset.extended`).
  * - 100% READ-ONLY & FINANCIAL PRESERVATION: tidak pernah menghitung ulang total_price,
- *   unit_price, paid_amount, atau subtotal historis.
- * - Mendeteksi mismatch antara `orders.paid_amount` dan `SUM(payments.amount)` serta
+ *   unit_price, paid_amount, subtotal, kas, atau saldo stok historis.
+ * - Mendeteksi mismatch antara `orders.paid_amount` dan `SUM(payments.amount)`,
+ *   selisih dual cash ledger (`cashbook_entries` vs `cash_transactions`), serta
  *   `attendance_records` check-in tanpa `photo_path` sebagai conflict read-only.
  */
+
+export const LAUNDRYAPP_35_TABLES = Object.freeze([
+  'shops', 'shop_settings', 'businesses', 'business_daily_operations',
+  'profiles', 'business_members', 'employees', 'weekly_shifts', 'employee_requests', 'payroll_payments',
+  'customers', 'customer_point_balances', 'customer_point_events',
+  'service_categories', 'services', 'orders', 'order_items', 'order_item_incentives',
+  'payments', 'cashbook_entries', 'cash_transactions', 'cash_closings', 'expenses',
+  'attendance_records', 'inventory_items', 'inventory_movements',
+  'laundry_projects', 'laundry_project_batches', 'laundry_project_payments',
+  'pos_products', 'pos_sales', 'pos_sale_items',
+  'audit_logs', 'notifications', 'database_repair_archive',
+])
 
 function normalizeCashMethod(method = '') {
   const m = String(method).trim().toLowerCase()
@@ -17,28 +31,56 @@ function normalizeCashMethod(method = '') {
   return 'transfer'
 }
 
+function asArray(value) {
+  return Array.isArray(value) ? value : []
+}
+
+function calcLedgerNet(entries) {
+  let net = 0
+  for (const e of entries) {
+    const amt = Number(e.amount ?? 0)
+    net += String(e.type ?? 'IN').toUpperCase() === 'OUT' ? -amt : amt
+  }
+  return net
+}
+
 /**
- * @param {object} tables - Object berisi array baris per nama tabel asli LaundryApp.
- * @returns {{ dataset: object, adapterWarnings: Array<object> }}
+ * @param {object} tables - Object berisi array baris per nama tabel asli LaundryApp (35 tabel).
+ * @returns {{ dataset: object, adapterWarnings: Array<object>, tableCoverage: object }}
  */
 export function adaptLaundryAppTables(tables = {}) {
   const adapterWarnings = []
 
-  const shops = Array.isArray(tables.shops) ? tables.shops : []
-  const employees = Array.isArray(tables.employees) ? tables.employees : []
-  const customers = Array.isArray(tables.customers) ? tables.customers : []
-  const services = Array.isArray(tables.services) ? tables.services : []
-  const orders = Array.isArray(tables.orders) ? tables.orders : []
-  const orderItems = Array.isArray(tables.order_items) ? tables.order_items : []
-  const payments = Array.isArray(tables.payments) ? tables.payments : []
-  const cashbookEntries = Array.isArray(tables.cashbook_entries)
-    ? tables.cashbook_entries
-    : Array.isArray(tables.cash_transactions)
-      ? tables.cash_transactions
-      : []
-  const attendanceRecords = Array.isArray(tables.attendance_records) ? tables.attendance_records : []
-  const inventoryItems = Array.isArray(tables.inventory_items) ? tables.inventory_items : []
-  const inventoryMovements = Array.isArray(tables.inventory_movements) ? tables.inventory_movements : []
+  const shops = asArray(tables.shops)
+  const rawBusinesses = asArray(tables.businesses)
+  const employees = asArray(tables.employees)
+  const customers = asArray(tables.customers)
+  const services = asArray(tables.services)
+  const orders = asArray(tables.orders)
+  const orderItems = asArray(tables.order_items)
+  const payments = asArray(tables.payments)
+  const cashbookRaw = asArray(tables.cashbook_entries)
+  const cashTxRaw = asArray(tables.cash_transactions)
+  const cashbookEntries = cashbookRaw.length > 0 ? cashbookRaw : cashTxRaw
+  const attendanceRecords = asArray(tables.attendance_records)
+  const inventoryItems = asArray(tables.inventory_items)
+  const inventoryMovements = asArray(tables.inventory_movements)
+
+  // Deteksi selisih dual cash ledger bila keduanya terisi (D3-ISS-002)
+  if (cashbookRaw.length > 0 && cashTxRaw.length > 0) {
+    const cbNet = calcLedgerNet(cashbookRaw)
+    const ctNet = calcLedgerNet(cashTxRaw)
+    if (cbNet !== ctNet || cashbookRaw.length !== cashTxRaw.length) {
+      adapterWarnings.push({
+        id: 'WARN-DUAL-CASH-LEDGER',
+        entity: 'cash',
+        sourceRef: 'cashbook_entries vs cash_transactions',
+        issue: `Dual cash ledger berbeda: cashbook_entries (${cashbookRaw.length} rows, net ${cbNet}) vs cash_transactions (${cashTxRaw.length} rows, net ${ctNet})`,
+        severity: 'HIGH',
+        action: 'MANUAL_REVIEW',
+      })
+    }
+  }
 
   // Group order_items by order_id tanpa mengubah unit_price / quantity / subtotal historis
   const itemsByOrder = new Map()
@@ -53,6 +95,7 @@ export function adaptLaundryAppTables(tables = {}) {
       qty: Number(item.quantity),
       price: Number(item.unit_price),
       subtotal: Number(item.subtotal),
+      incentiveRate: item.incentive_rate != null ? Number(item.incentive_rate) : undefined,
     })
     itemsByOrder.set(item.order_id, list)
   }
@@ -77,7 +120,7 @@ export function adaptLaundryAppTables(tables = {}) {
     }
   }
 
-  // Gabungkan CHECK_IN & CHECK_OUT per employee + tanggal WIB bila perlu, atau pertahankan per baris
+  // Pertahankan seluruh baris absensi + catat referensi attachment foto selfie
   const attachments = []
   const adaptedAttendance = attendanceRecords.map((a) => {
     const datePart = String(a.created_at ?? '').slice(0, 10)
@@ -115,13 +158,66 @@ export function adaptLaundryAppTables(tables = {}) {
     }
   })
 
-  const dataset = {
-    businesses: shops.map((s) => ({
-      id: s.id,
-      name: s.name,
-      kind: 'laundry',
-      active: true,
+  // Gabungkan shops + businesses tanpa duplikasi ID
+  const bizMap = new Map()
+  for (const s of shops) {
+    bizMap.set(s.id, { id: s.id, name: s.name, kind: 'laundry', active: true })
+  }
+  for (const b of rawBusinesses) {
+    if (!bizMap.has(b.id)) {
+      bizMap.set(b.id, {
+        id: b.id,
+        name: b.name,
+        kind: b.kind === 'beverage' ? 'beverage' : 'laundry',
+        active: b.status !== 'inactive',
+      })
+    }
+  }
+
+  // Preservasi penuh seluruh 24 tabel tambahan LaundryApp (B2B, POS, Loyalty, HR, Cash Closings, Archive)
+  const extended = {
+    shop_settings: asArray(tables.shop_settings).map((r) => ({ ...r })),
+    business_daily_operations: asArray(tables.business_daily_operations).map((r) => ({ ...r })),
+    profiles: asArray(tables.profiles).map((r) => ({
+      id: r.id,
+      shop_id: r.shop_id,
+      employee_id: r.employee_id ?? null,
+      full_name: r.full_name ?? '',
+      role: r.role ?? 'EMPLOYEE',
+      is_active: r.is_active !== false,
+      username: r.username ?? null,
+      created_at: r.created_at,
     })),
+    business_members: asArray(tables.business_members).map((r) => ({ ...r })),
+    weekly_shifts: asArray(tables.weekly_shifts).map((r) => ({ ...r })),
+    employee_requests: asArray(tables.employee_requests).map((r) => ({ ...r })),
+    payroll_payments: asArray(tables.payroll_payments).map((r) => ({ ...r })),
+    service_categories: asArray(tables.service_categories).map((r) => ({ ...r })),
+    order_item_incentives: asArray(tables.order_item_incentives).map((r) => ({ ...r })),
+    cash_transactions_secondary: cashbookRaw.length > 0 ? cashTxRaw.map((r) => ({ ...r })) : [],
+    cash_closings: asArray(tables.cash_closings).map((r) => ({ ...r })),
+    expenses: asArray(tables.expenses).map((r) => ({ ...r })),
+    customer_point_balances: asArray(tables.customer_point_balances).map((r) => ({ ...r })),
+    customer_point_events: asArray(tables.customer_point_events).map((r) => ({ ...r })),
+    laundry_projects: asArray(tables.laundry_projects).map((r) => ({ ...r })),
+    laundry_project_batches: asArray(tables.laundry_project_batches).map((r) => ({ ...r })),
+    laundry_project_payments: asArray(tables.laundry_project_payments).map((r) => ({ ...r })),
+    pos_products: asArray(tables.pos_products).map((r) => ({ ...r })),
+    pos_sales: asArray(tables.pos_sales).map((r) => ({ ...r })),
+    pos_sale_items: asArray(tables.pos_sale_items).map((r) => ({ ...r })),
+    audit_logs: asArray(tables.audit_logs).map((r) => ({ ...r })),
+    notifications: asArray(tables.notifications).map((r) => ({ ...r })),
+    database_repair_archive: asArray(tables.database_repair_archive).map((r) => ({ ...r })),
+  }
+
+  const tableCoverage = {
+    totalSupportedTables: LAUNDRYAPP_35_TABLES.length,
+    tablesWithRows: LAUNDRYAPP_35_TABLES.filter((t) => asArray(tables[t]).length > 0).length,
+    counts: Object.fromEntries(LAUNDRYAPP_35_TABLES.map((t) => [t, asArray(tables[t]).length])),
+  }
+
+  const dataset = {
+    businesses: Array.from(bizMap.values()),
     employees: employees.map((e) => ({
       id: e.id,
       name: e.name,
@@ -190,7 +286,8 @@ export function adaptLaundryAppTables(tables = {}) {
       at: m.created_at,
     })),
     attachments,
+    extended,
   }
 
-  return { dataset, adapterWarnings }
+  return { dataset, adapterWarnings, tableCoverage }
 }

@@ -52,16 +52,12 @@ Ringkasan menyeluruh seluruh pekerjaan, verifikasi, akses, infrastruktur, dan ap
 
 ## 3. Gap Skema Database, Adapter Migrasi, Keamanan & CI
 
-- [ ] **`[P1]` Perluasan Skema Relasional & Adapter 35 Tabel (`D3-ISS-003`)**: Skema `Idola-One` saat ini ([`server/sql/001_initial_schema.sql`](../../../server/sql/001_initial_schema.sql)) baru memiliki 8 tabel (`state_snapshots` JSONB). Tabel non-core `LaundryApp` yang belum dipetakan baris-ke-baris:
-  - Proyek B2B (`laundry_projects`, `laundry_project_batches`, `laundry_project_payments`)
-  - POS Minuman (`pos_products`, `pos_sales`, `pos_sale_items`, `business_daily_operations`)
-  - Poin Pelanggan (`customer_point_balances`, `customer_point_events`)
-  - Keuangan & HR tambahan (`cash_closings`, `expenses`, `payroll_payments`, `order_item_incentives`, `weekly_shifts`, `notifications`, `database_repair_archive`)
+- [ ] **`[P1]` Perluasan Skema Relasional 35 Tabel di PostgreSQL (`D3-ISS-003`)**: Adapter migrasi [`migration/lib/sql-adapter.mjs`](../../../migration/lib/sql-adapter.mjs) kini sudah **100% mendukung & mempertahankan seluruh 35 tabel `LaundryApp`** (termasuk B2B, POS, Loyalty, `cash_closings`, `expenses`, `payroll_payments`, `database_repair_archive`, serta deteksi otomatis `WARN-DUAL-CASH-LEDGER`). Yang masih tersisa adalah perluasan DDL relasional di [`server/sql/001_initial_schema.sql`](../../../server/sql/001_initial_schema.sql) bila diputuskan memindahkan data dari `state_snapshots` JSONB ke tabel relasional penuh.
 - [ ] **`[P0]` Kebijakan Password Kuat Akun Owner**: Meninjau kembali batas password minimal 4 karakter (`b47710c`) agar akun **Owner** memakai password kuat sebelum Go-Live.
 - [ ] **`[P0]` Ubah Repositori GitHub ke Private (`DEC-003`)**: Mengubah visibilitas `dandirayo/Idola-One` menjadi **Private** sebelum masuk migrasi data nyata.
 - [ ] **`[P1]` Verifikasi CI Linux x86_64 (`tsc -b`, `oxlint`, Vitest)**: Menjalankan full build & test suite frontend di runner Linux x86_64 / GitHub Actions (`node_modules` tidak terpasang di Termux ARM64).
 - [ ] **`[P1]` Uji Live Backend Phase B + PostgreSQL 16 + Storage Persisten**: Menjalankan backend & test integrasi terhadap container PostgreSQL 16 nyata dan volume `/var/lib/idola-one/storage` di staging VPS.
-- [ ] **`[P2]` Pembaruan Root Docs (`DEC-010`)**: Memperbarui `README.md` root (menunjuk `docs/README.md`) serta menambahkan `SECURITY.md` dan `AGENTS.md` di root repo.
+- [x] **`[P2]` Pembaruan Root Docs (`DEC-010`)**: **SELESAI** — [`README.md`](../../../README.md) root diperbarui menunjuk `docs/README.md`, serta [`SECURITY.md`](../../../SECURITY.md) dan [`AGENTS.md`](../../../AGENTS.md) telah ditambahkan di root repo.
 
 ---
 
