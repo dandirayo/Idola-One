@@ -5,7 +5,7 @@ import { createRequest, type RequestPayload } from '@/data/store'
 import { useAuth } from '@/lib/auth'
 import { sanitizeDecimalInput, sanitizeIntegerInput, sanitizeLettersOnlyInput } from '@/lib/input-sanitize'
 import { dateKey } from '@/lib/shifts'
-import { buildRequestDetail, expenseKinds, isMoneyRequest, leaveTypes, requestTypeLabel, type RequestFields, type RequestType } from '@/lib/requests'
+import { buildRequestDetail, expenseKinds, isMoneyRequest, leaveTypes, OVERTIME_BONUS, requestTypeLabel, type RequestFields, type RequestType } from '@/lib/requests'
 
 const placeholders: Record<RequestType, string> = {
   stock: 'Contoh: Plastik 40, 200 pcs',
@@ -18,8 +18,8 @@ const placeholders: Record<RequestType, string> = {
   expense: 'Contoh: Struk terlampir di toko',
 }
 
-const SHIFT_TYPES: RequestType[] = ['overtime', 'shift_swap', 'forgot_attendance']
-const GENERAL_TYPES: RequestType[] = ['stock', 'leave', 'cash_advance', 'incentive', 'expense']
+const SHIFT_TYPES: RequestType[] = ['overtime', 'shift_swap', 'leave', 'forgot_attendance']
+const GENERAL_TYPES: RequestType[] = ['stock', 'cash_advance', 'incentive', 'expense']
 
 export function RequestNewPage() {
   const navigate = useNavigate()
@@ -63,7 +63,8 @@ export function RequestNewPage() {
       const payload: RequestPayload | undefined =
         type === 'forgot_attendance' ? { date, checkIn, ...(checkOut ? { checkOut } : {}) } : undefined
       const text = buildRequestDetail(type, { ...f, note: detail })
-      createRequest(type, requester, text, Number(amount.replace(/\./g, '').replace(',', '.')) || 0, payload)
+      const reqAmount = type === 'overtime' ? OVERTIME_BONUS : Number(amount.replace(/\./g, '').replace(',', '.')) || 0
+      createRequest(type, requester, text, reqAmount, payload)
       navigate(backTo, { replace: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mengirim pengajuan.')
@@ -166,6 +167,9 @@ export function RequestNewPage() {
 
           {type === 'overtime' && (
             <div className="grid gap-3 sm:grid-cols-3">
+              <p className="rounded-xl bg-lime-soft px-3 py-2 text-xs font-semibold text-success sm:col-span-3">
+                Bonus lembur: Rp20.000 · Owner otomatis menerima notifikasi pengajuan lembur.
+              </p>
               <label className="block text-sm font-semibold">
                 Tanggal lembur
                 <input type="date" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} className={`${inputClass} mt-1.5`} />

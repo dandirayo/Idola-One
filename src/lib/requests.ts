@@ -1,5 +1,8 @@
 // Aturan pengajuan karyawan. Mengikuti PRD bagian 8.9 (REQ-01 s.d. REQ-04).
 
+export const OVERTIME_BONUS = 20_000
+export const DAY_OFF_WORK_BONUS = 20_000
+
 export type RequestType = 'stock' | 'overtime' | 'shift_swap' | 'leave' | 'cash_advance' | 'forgot_attendance' | 'incentive' | 'expense'
 export type RequestStatus = 'pending' | 'approved' | 'rejected' | 'paid' | 'completed'
 export type RequestAction = 'approve' | 'reject' | 'pay' | 'complete'
@@ -95,7 +98,7 @@ export function buildRequestDetail(type: RequestType, f: RequestFields): string 
       const a = need(f.startTime, 'Jam mulai')
       const b = need(f.endTime, 'Jam selesai')
       if (!f.nextDay && b <= a) throw new Error('Jam selesai harus setelah jam mulai, atau centang selesai hari berikutnya.')
-      main = `Lembur ${need(f.startDate, 'Tanggal lembur')} ${a}–${b}${f.nextDay ? ' (selesai hari berikutnya)' : ''}: ${need(f.purpose, 'Pekerjaan yang diselesaikan')}`
+      main = `Lembur ${need(f.startDate, 'Tanggal lembur')} ${a}–${b}${f.nextDay ? ' (selesai hari berikutnya)' : ''} (Bonus +Rp20.000): ${need(f.purpose, 'Pekerjaan yang diselesaikan')}`
       break
     }
     case 'expense':

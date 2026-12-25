@@ -11,7 +11,8 @@ import {
   weekdayNames,
   type ShiftSlot,
 } from '@/lib/shifts'
-import { getState, makeAudit, shiftFor, uid, update, type AttendanceRecord } from './store'
+import { getState, makeAudit, makeNotification, shiftFor, uid, update, type AttendanceRecord } from './store'
+import { DAY_OFF_WORK_BONUS } from '@/lib/requests'
 
 /** Batas ukuran foto (karakter data URL) agar memori tidak membengkak. */
 export const MAX_PHOTO_CHARS = 400_000
@@ -119,6 +120,7 @@ export function checkIn(
   }
 
   const slot = shiftFor(employeeId, weekdayIndex(now))
+  const isDayOffWork = !slot
   const record: AttendanceRecord = {
     id: uid('at'),
     employeeId,
@@ -127,18 +129,77 @@ export function checkIn(
     lateMinutes: lateMinutes(slot, now),
     photoIn: picture,
     source: 'selfie',
-    note: slot ? '' : 'Di luar jadwal (libur)',
+    note: isDayOffWork ? `Masuk di hari libur (Bonus +Rp${DAY_OFF_WORK_BONUS.toLocaleString('id-ID')})` : '',
   }
   update((s) => ({
     ...s,
     attendance: [record, ...s.attendance],
+    notifications: isDayOffWork
+      ? [
+          makeNotification({
+            title: 'Masuk di hari libur (+Rp20.000)',
+            body: `${employee.name} absen masuk pada hari libur (${record.date}) — berhak bonus Rp20.000.`,
+            link: '/attendance',
+            audience: 'owner',
+          }),
+          ...s.notifications,
+        ]
+      : s.notifications,
     audit: [
-      makeAudit('Absensi', record.id, `${employee.name} · ${record.date}`, 'Absen masuk', '-', record.lateMinutes > 0 ? `Terlambat ${record.lateMinutes} mnt` : 'Tepat waktu'),
+      makeAudit(
+        'Absensi',
+        record.id,
+        `${employee.name} · ${record.date}`,
+        isDayOffWork ? 'Absen masuk hari libur (+Rp20.000)' : 'Absen masuk',
+        '-',
+        isDayOffWork ? 'Bonus masuk hari libur Rp20.000' : record.lateMinutes > 0 ? `Terlambat ${record.lateMinutes} mnt` : 'Tepat waktu',
+      ),
       ...s.audit,
     ],
   }))
   if (idemKey) rememberKey(checkInKeys, `${employeeId}:${idemKey}`, record.id)
   return record
+}
+
+/** Karyawan memilih 1 hari jatah libur mingguan (1x/minggu). Hari lainnya otomatis aktif shift standar & owner mendapat notifikasi. */
+export function chooseWeeklyDayOff(employeeId: string, offWeekday: number) {
+  const s0 = getState()
+  const employee = s0.employees.find((e) => e.id === employeeId)
+  if (!employee) throw new Error('Karyawan tidak ditemukan.')
+  if (!Number.isInteger(offWeekday) || offWeekday < 0 || offWeekday > 6) throw new Error('Hari libur tidak valid.')
+
+  const existingShifts = s0.shifts.filter((r) => r.employeeId === employeeId)
+  const sampleShift = existingShifts[0] ?? { start: '08:00', end: '16:00' }
+  const dayName = weekdayNames[offWeekday]
+
+  update((s) => {
+    const others = s.shifts.filter((r) => r.employeeId !== employeeId)
+    const rebuilt = weekdayNames
+      .map((_, wd) => {
+        if (wd === offWeekday) return null
+        const prev = existingShifts.find((r) => r.weekday === wd)
+        return prev ?? { employeeId, weekday: wd, start: sampleShift.start, end: sampleShift.end }
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null)
+
+    return {
+      ...s,
+      shifts: [...others, ...rebuilt],
+      notifications: [
+        makeNotification({
+          title: `Jatah libur dipilih: ${employee.name}`,
+          body: `${employee.name} memilih hari ${dayName} sebagai jatah libur mingguan (1x/minggu).`,
+          link: '/shifts',
+          audience: 'owner',
+        }),
+        ...s.notifications,
+      ],
+      audit: [
+        makeAudit('Shift', `${employeeId}:dayoff`, employee.name, 'Pilih jatah libur mingguan', '-', `Libur: ${dayName}`),
+        ...s.audit,
+      ],
+    }
+  })
 }
 
 /** Absen pulang. Mendukung shift normal dan shift lintas tengah malam (<= 18 jam). */
