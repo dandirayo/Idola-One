@@ -1,15 +1,18 @@
 import { LogOut, Search, X } from 'lucide-react'
 import { BottomNav } from '@/components/BottomNav'
 import { LogoMark } from '@/components/LogoMark'
+import { NotificationPromptBanner } from '@/components/NotificationPromptBanner'
 import { OfflineBanner } from '@/components/OfflineBanner'
 import { concept, routeIcons } from '@/lib/icons'
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { syncOrderDueReminders } from '@/data/business'
 import { useStore } from '@/data/store'
 import { accessibleBusinesses, canOpen, navFor, type BusinessKind, type Role } from '@/lib/access'
 import { APP_VERSION, isBackendMode } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { isVisibleTo } from '@/lib/notifications'
+import { showBrowserNotification } from '@/lib/reminders'
 import { AccessDeniedPage } from '@/pages/AccessDeniedPage'
 
 function Logo({ name }: { name: string }) {
@@ -158,6 +161,24 @@ export function AppShell() {
   const businesses = useStore((s) => s.businesses)
   const members = useStore((s) => s.members)
   const notifications = useStore((s) => s.notifications)
+  const ordersCount = useStore((s) => s.orders.length)
+
+  useEffect(() => {
+    if (!session) return
+    const biz = businesses.find((b) => b.id === businessId && b.active)
+    if (!biz || biz.kind !== 'laundry') return
+    const runCheck = () => {
+      const created = syncOrderDueReminders(new Date())
+      for (const n of created) {
+        if (isVisibleTo(n, session)) {
+          showBrowserNotification(n.title, n.body, n.id, () => navigate(n.link))
+        }
+      }
+    }
+    runCheck()
+    const timer = window.setInterval(runCheck, 15 * 60_000)
+    return () => window.clearInterval(timer)
+  }, [session, businessId, businesses, ordersCount, navigate])
 
   if (!session) return <Navigate to="/sign-in" replace />
   const business = businesses.find((b) => b.id === businessId && b.active)
@@ -320,6 +341,7 @@ export function AppShell() {
           style={{ WebkitOverflowScrolling: 'touch' }}
         >
           <OfflineBanner />
+          <NotificationPromptBanner />
           {allowed ? <Outlet /> : <AccessDeniedPage kind={business.kind} />}
         </main>
       </div>

@@ -1,7 +1,9 @@
 // Usaha, keanggotaan karyawan, dan notifikasi dalam aplikasi.
 
 import { isVisibleTo, type Audience } from '@/lib/notifications'
-import { getState, makeAudit, uid, update, type Business } from './store'
+import { orderStatusLabel } from '@/lib/orders'
+import { findDueOrders } from '@/lib/reminders'
+import { getState, makeAudit, uid, update, type AppNotification, type Business } from './store'
 
 /** Owner menambah usaha minuman. Jenis usaha lain belum tersedia. */
 export function addBeverageBusiness(name: string): Business {
@@ -64,4 +66,51 @@ export function markAllNotificationsRead(session: { role: Audience; name: string
 
 export function deleteNotification(id: string) {
   update((s) => ({ ...s, notifications: s.notifications.filter((n) => n.id !== id) }))
+}
+
+/**
+ * Mengecek pesanan aktif yang jatuh tempo hari ini atau lewat (misal Reguler 3 hari -> hari ke-3)
+ * dan membuat notifikasi pengingat untuk Owner maupun Karyawan tanpa duplikasi.
+ */
+export function syncOrderDueReminders(now = new Date()): AppNotification[] {
+  const s = getState()
+  const dueList = findDueOrders(s.orders, s.services, now)
+  if (dueList.length === 0) return []
+
+  const existingIds = new Set(s.notifications.map((n) => n.id))
+  const created: AppNotification[] = []
+  const at = now.toISOString()
+
+  for (const { order, dueDate, estimateDays, overdueDays } of dueList) {
+    const title =
+      overdueDays === 0
+        ? `Pengingat Hari ke-${estimateDays} · ${order.number}`
+        : `Lewat ${overdueDays} Hari · ${order.number}`
+    const body = `${order.customerName} masih ${orderStatusLabel[order.status]}. Segera selesaikan pesanan.`
+    const link = `/orders/${order.id}`
+
+    for (const audience of ['owner', 'employee'] as const) {
+      const id = `due-${audience}-${order.id}-${dueDate}`
+      if (existingIds.has(id)) continue
+      existingIds.add(id)
+      created.push({
+        id,
+        at,
+        title,
+        body,
+        link,
+        audience,
+        read: false,
+      })
+    }
+  }
+
+  if (created.length > 0) {
+    update((cur) => ({
+      ...cur,
+      notifications: [...created, ...cur.notifications],
+    }))
+  }
+
+  return created
 }
