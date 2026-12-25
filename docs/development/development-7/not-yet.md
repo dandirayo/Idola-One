@@ -6,7 +6,7 @@ status: Active Checklist
 owner: dandirayo
 created_at: 2026-12-25
 last_updated: 2026-12-25
-last_verified_commit: 3a1354b
+last_verified_commit: d30d80b
 classification: Internal
 related_documents:
   - ./README.md
@@ -65,7 +65,7 @@ Ringkasan menyeluruh seluruh pekerjaan, verifikasi, akses, infrastruktur, dan ap
 
 - [ ] **`[P0]` Pembuatan Direktori Terisolasi di `dandi-vps`**: Membuat `/opt/idola-one/{config,deployment}`, `/var/lib/idola-one/{database,storage}`, `/var/log/idola-one`, `/var/backups/idola-one` (`chmod 700` untuk backup, `chmod 600` untuk `.env`).
 - [ ] **`[P1]` Instalasi & Konfigurasi `rclone` (`DEC-008`)**: Memasang `rclone` di `dandi-vps` dan menghubungkannya ke Google Drive terenkripsi untuk salinan backup off-site 3-2-1.
-- [ ] **`[P1]` Deployment Environment Staging (`staging.idola-one.my.id`)**: Menyalakan Docker Compose terisolasi (`idola-one-web` di `127.0.0.1:4180`, `idola-one-api` di `127.0.0.1:4100`, `idola-one-db` di `idola_one_internal`) + blok vhost Caddy + security headers tanpa menyentuh `idola-one.my.id` maupun container project lain.
+- [x] **`[P1]` Deployment Environment VPS (`https://idola-one.my.id`)**: **SELESAI** — Docker Compose terisolasi (`idola-one-web`, `idola-one-api`, `idola-one-db` PostgreSQL 16) + Caddy Auto-HTTPS aktif dan terverifikasi `/health/ready` (`database: ok`, `storage: ok`).
 - [ ] **`[P1]` Aktivasi Cron Backup & Retensi Otomatis**: Menjadwalkan `pg_dump` harian (retensi lokal 14 hari + sync `rclone`) dan pembersihan otomatis foto selfie > 90 hari (`DEC-005`).
 - [ ] **`[P1]` Verifikasi Ulang HTTPS, Firewall & Monitoring VPS**: Konfirmasi ulang health check `/health/ready`, SSL Caddy, `ufw`, dan `fail2ban` setelah staging aktif.
 
@@ -95,4 +95,4 @@ Ringkasan menyeluruh seluruh pekerjaan, verifikasi, akses, infrastruktur, dan ap
 
 ## 7. Sinkronisasi Git
 
-- [ ] **`[P2]` `git push` ke `origin/main`**: Commit lokal D3 (`3a1354b` beserta daftar ini) belum di-push ke GitHub dan menunggu konfirmasi Owner.
+- [x] **`[P2]` `git push` ke `origin/main` & Deploy `dandi-vps`**: **SELESAI** — Seluruh commit sampai `d30d80b` sudah ter-push ke GitHub dan aktif di `https://idola-one.my.id`.

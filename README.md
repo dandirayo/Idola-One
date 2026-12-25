@@ -8,6 +8,7 @@ Seluruh dokumentasi arsitektur, bisnis, keamanan, migrasi, printer Bluetooth ESC
 
 - [Documentation Portal (`docs/README.md`)](docs/README.md)
 - [Documentation Index (`docs/DOCUMENTATION_INDEX.md`)](docs/DOCUMENTATION_INDEX.md)
+- [Changelog & Log Trace (`docs/16-governance/changelog.md`)](docs/16-governance/changelog.md)
 - [Progress Tracker (`docs/PROGRESS_TRACKER.md`)](docs/PROGRESS_TRACKER.md)
 - [Decision Log (`docs/DECISION_LOG.md`)](docs/DECISION_LOG.md)
 - [Production Readiness (`docs/PRODUCTION_READINESS.md`)](docs/PRODUCTION_READINESS.md)

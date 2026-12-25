@@ -5,8 +5,8 @@ version: 1.0.0
 status: Verified Against Source
 owner: dandirayo
 created_at: 2026-12-22
-last_updated: 2026-12-22
-last_verified_commit: b1b6984
+last_updated: 2026-12-25
+last_verified_commit: d30d80b
 classification: Public
 related_documents:
   - ./project-context.md
@@ -23,14 +23,15 @@ Dokumen ringkas ini dirancang agar AI Coding Agent baru (Codex, Antigravity, Cla
 ## 1. Apa Project Ini?
 **Idola One** (`dandirayo/Idola-One`) adalah aplikasi web responsif multi-usaha (**Idola Laundry + POS Minuman**) yang menggantikan aplikasi Android Flutter & `admin_dashboard_web` dari repo lama `dandirayo/LaundryApp`, dengan target **100% self-hosted di VPS pribadi `dandi-vps`** (`https://idola-one.my.id`) **tanpa Supabase Cloud**.
 
-## 2. Kondisi Saat Ini (`AS-IS`, Commit `b1b6984`)
-- **Sudah tersedia (`IMPLEMENTED`)**: Frontend React 19 + TS strict + Vite 8 + Tailwind 4 lengkap (**36 halaman**, **18 komponen**, **28 suite test Vitest** termasuk uji properti kas 300 langkah), live sebagai pratinjau di `https://idola-one.my.id` (`dandi-vps`, Caddy Auto-HTTPS, cron auto-pull 5 menit).
-- **Belum tersedia (`GAP` — Blocker Produksi)**:
-  1. Backend API (Node.js 22 + Fastify + TypeScript) & PostgreSQL 16 aktif (`shared_postgres`).
-  2. Autentikasi nyata (`argon2id` + `HttpOnly` cookie) & RBAC backend per `shop_id`/`business_id`.
-  3. Jalur cetak **Bluetooth Thermal ESC/POS** (RawBT / Thin Android Wrapper) + uji fisik printer toko.
-  4. Storage server untuk foto selfie (`/srv/storage/idola-one`) + redesign Absensi & Inventory.
-  5. Migrasi & rekonsiliasi data produksi dari Supabase `LaundryApp` → `dandi-vps`.
+## 2. Kondisi Saat Ini (`AS-IS`, Commit `d30d80b`)
+- **Sudah tersedia & LIVE di `https://idola-one.my.id` (`dandi-vps`)**:
+  - Frontend React 19 + TS strict + Vite 8 + Tailwind 4 + PWA (`idola-one-web`), Backend API Node.js (`idola-one-api`), dan PostgreSQL 16 (`idola-one-db`) berjalan self-hosted di `dandi-vps` belakang Caddy Auto-HTTPS (`/health/ready`: `database: ok`, `storage: ok`).
+  - Fitur operasional lengkap & live: Pesanan + ESC/POS Bluetooth, Bulk Contact Import (Phase A–C), Tampilan Karyawan Super Simpel, Pengeluaran Cepat (Gas/Plastik `30–55`/Freelance `kg`+`item`), Lembur & Masuk Hari Libur (+Rp20rb), Hitung-hitungan Akhir Mingguan Owner, Pengingat Jatuh Tempo + Izin Notifikasi Browser, Kabari via WhatsApp (rincian harga + notes + default WA Business), Kontrol Penuh Absensi Owner, dan Proyek Thrifting (karung/kg/potongan Lalamove).
+  - Log trace perubahan lengkap tercatat di [changelog.md](../16-governance/changelog.md) dan seluruh aktivitas mutasi aplikasi tercatat otomatis di menu **Audit** (`/audit`).
+- **Belum selesai (`GAP` — Lihat `docs/development/development-7/not-yet.md`)**:
+  1. Eksekusi live 17 script SQL read-only **Server Phase D3** pada database produksi `LaundryApp` (menunggu akses read-only DB/storage).
+  2. Uji fisik berdampingan printer Bluetooth thermal toko (`physical-printer-uat.md`) & sign-off Owner UAT.
+  3. **Server Phase D4–D7** (backup produksi, restore terisolasi, rehearsal migrasi data nyata, cutover) dan **Contact Phase D** (Google OAuth & People API).
 
 ## 3. Prioritas Berikutnya (Setelah Owner Menyetujui Keputusan di `DECISION_LOG.md`)
 1. Konfirmasi 6 keputusan terbuka (`DEC-001` s.d. `DEC-006`) di [DECISION_LOG.md](../DECISION_LOG.md).

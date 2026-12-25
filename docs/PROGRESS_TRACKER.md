@@ -5,8 +5,8 @@ version: 1.0.0
 status: Verified Against Source
 owner: dandirayo
 created_at: 2026-12-22
-last_updated: 2026-12-22
-last_verified_commit: b1b6984
+last_updated: 2026-12-25
+last_verified_commit: d30d80b
 classification: Public
 related_documents:
   - ./README.md
@@ -48,7 +48,8 @@ Dokumen persisten untuk melacak progres dokumentasi (Stage 1–9) dan kesiapan m
 | **Development 7A–7C** | **Migration Readiness, Local Tooling & 5k-Order Dry Run** | **COMPLETED — READY FOR VPS INSPECTION APPROVAL (STOP di Approval Gate 1)** | Menunggu persetujuan 7D (VPS Read-Only Inspection), Backend Phase B, UAT fisik & 7E–7I |
 | **Server Phase D1–D2** | **Final Staging Verification, Source Mapping & Backup Preparation** | **DONE (Tooling & Synthetic Verified)** | Backend Phase B API test `4/4 PASS`; bug `RECONCILE`/`VERIFY` & guard `backup-local.mjs` diperbaiki; synthetic drill `0` selisih |
 | **Server Phase D3** | **Production Read-Only Data Audit** | **PARTIALLY COMPLETED — PENDING READ-ONLY ACCESS (STATUS C)** | 17 modular SQL audit scripts (`migration/sql/d3/01..17`) sesuai 35 tabel aktual `LaundryApp`, `8/8 PASS` (`node --test`), laporan di `server-phase-d3-audit-report.md`; 0 koneksi live dibuka karena akses read-only DB/storage belum tersedia |
-| **Contact Phase A–C** | **Bulk Contact Import, Normalization, Duplicate Review & Export** | **IMPLEMENTED (LOCAL VERIFIED — PENDING REVIEW & PHASE D)** | 7-step Import Wizard (Google CSV, VCF 2.1–4.0, XLSX/CSV, Copy-Paste, Contact Picker API, Manual Bulk), normalisasi E.164 `+62`, 7-class duplicate detection, Export CSV/Google/XLSX/VCF, Riwayat Import idempotent, `002_contact_import_tables.sql`, & desain Phase D Google OAuth di `docs/contact-management/` |
+| **Contact Phase A–C** | **Bulk Contact Import, Normalization, Duplicate Review & Export** | **LIVE ON VPS (`dandi-vps`) — PENDING PHASE D (GOOGLE OAUTH)** | 7-step Import Wizard (Google CSV, VCF 2.1–4.0, XLSX/CSV, Copy-Paste, Contact Picker API, Manual Bulk), normalisasi E.164 `+62`, 7-class duplicate detection, Export CSV/Google/XLSX/VCF, Riwayat Import idempotent, `002_contact_import_tables.sql`, & desain Phase D Google OAuth di `docs/contact-management/` |
+| **Operational Polish & UX** | **Employee Simplicity, Expenses, Payroll, Reminders, WA Business, Attendance & Thrifting Projects** | **LIVE ON VPS (`https://idola-one.my.id`, commit `d30d80b`)** | Beranda & menu karyawan super simpel, preset pengeluaran (Gas/Plastik `30–55`/Freelance `kg`+`item`), hitung-hitungan akhir mingguan Owner (Gaji + Lembur Rp20rb + Masuk Libur Rp20rb − Kasbon), pengingat jatuh tempo pesanan + izin notifikasi browser, WhatsApp rincian harga/notes + default WA Business, kontrol penuh absensi Owner, dan Proyek thrifting karung/kg/potongan Lalamove |
 | Phase B | Backend Core & Critical Functional Parity (Server) | **READY TO START** (Semua keputusan `DEC-001`–`DEC-310` disetujui) | Menunggu persetujuan mulai eksekusi |
 | Phase C | Printing Compatibility (ESC/POS Hybrid) | **IN PROGRESS (Dev 2 Local Done; Pending Physical UAT)** | Uji fisik di HP & printer toko |
 | Phase D | Attendance & Inventory Redesign | **NOT STARTED** | `DEC-005` (Grace period & retensi foto) |
@@ -59,7 +60,8 @@ Dokumen persisten untuk melacak progres dokumentasi (Stage 1–9) dan kesiapan m
 | Phase I | Production Cutover & Legacy Retirement | **NOT STARTED** | Sign-off UAT & pilot ≥ 2 minggu |
 
 ## 3. Catatan Sesi Terakhir
-- **Tanggal**: `2026-12-22`
-- **Commit `Idola-One` terverifikasi**: `b1b6984`
+- **Tanggal**: `2026-12-25`
+- **Commit `Idola-One` terverifikasi (Live di VPS)**: `d30d80b` (ter-push di `origin/main` & live di `https://idola-one.my.id`, container `idola-one-web`, `idola-one-api`, `idola-one-db` PostgreSQL 16 sehat `/health/ready: ok`).
 - **Commit `LaundryApp` terverifikasi**: `75bbb45`
-- **Scope aktif**: **Development 7A–7C selesai (branch lokal `development/07-migration-production-readiness`, baseline `a73a84e`) — STOP di APPROVAL GATE 1**. Tooling migrasi lokal (`migration/lib/engine.mjs`, `migration/cli.mjs`) lulus dry-run & crash-resume 5.000 transaksi (`16.058` record + `100` file, 0 selisih, 0 duplikasi), **37/37 test files (357/357 tests) PASS**, `vite build` 0 warning (`260,03 kB`), Approval Register & Runbook 7D–7I siap. Lihat [`docs/development/development-7/final-report-7a-7c.md`](./development/development-7/final-report-7a-7c.md). Belum ada commit/push/deploy/akses VPS; menunggu persetujuan Owner untuk 7D.
+- **Ringkasan rilis terbaru**: Penyederhanaan UI karyawan, alur cepat Pesanan/Pengeluaran (Qty, ukuran plastik `30–55`, Freelance `kg`+`item`), Lembur & Masuk Hari Libur (+Rp20.000) terhubung ke Hitung-hitungan Akhir Owner, pengingat jatuh tempo pesanan (Reguler 3 hari, dll.) + izin notifikasi browser, WhatsApp dengan rincian harga & notes + pemilih WA Business (default) / WA Biasa, kontrol penuh absensi Owner, dan Proyek thrifting karung/kg/potongan Lalamove. Lihat log trace lengkap di [`docs/16-governance/changelog.md`](./16-governance/changelog.md).
+- **Next Gate**: Menunggu akses read-only DB produksi `LaundryApp` untuk eksekusi live **Server Phase D3**, UAT fisik printer Bluetooth toko, serta persetujuan Owner untuk **Server Phase D4** (Production Backup) dan **Contact Phase D** (Google OAuth).
