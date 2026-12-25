@@ -238,13 +238,79 @@ export function checkOut(
 }
 
 export interface AttendanceCorrectionInput {
+  employeeId?: string
+  date?: string // YYYY-MM-DD
   checkIn?: string // ISO
   checkOut?: string | null // ISO atau null (biarkan belum pulang)
+  lateMinutes?: number
+  source?: 'selfie' | 'manual'
+  note?: string
+  clearPhotos?: boolean
+}
+
+export interface ManualAttendanceInput {
+  employeeId: string
+  date?: string // YYYY-MM-DD (default dari checkIn)
+  checkIn: string // ISO
+  checkOut?: string | null
+  lateMinutes?: number
   note?: string
 }
 
 /**
- * Koreksi absensi oleh Owner (bukan hapus). Mempertahankan ID & foto lama,
+ * Tambah absensi manual langsung oleh Owner (tanpa perlu pengajuan Lupa Absen).
+ */
+export function createManualAttendance(input: ManualAttendanceInput): AttendanceRecord {
+  const emp = getState().employees.find((e) => e.id === input.employeeId)
+  if (!emp) throw new Error('Karyawan tidak ditemukan.')
+  const inDate = new Date(input.checkIn)
+  if (Number.isNaN(inDate.getTime())) throw new Error('Jam masuk tidak valid.')
+
+  let outIso: string | undefined
+  if (input.checkOut) {
+    const outDate = new Date(input.checkOut)
+    if (Number.isNaN(outDate.getTime())) throw new Error('Jam pulang tidak valid.')
+    if (outDate.getTime() < inDate.getTime()) throw new Error('Jam pulang tidak boleh sebelum jam masuk.')
+    outIso = outDate.toISOString()
+  }
+
+  const date = input.date?.trim() || dateKey(inDate)
+  const late =
+    input.lateMinutes !== undefined && Number.isFinite(input.lateMinutes)
+      ? Math.max(0, Math.round(input.lateMinutes))
+      : lateMinutes(shiftFor(emp.id, weekdayIndex(inDate)), inDate)
+
+  const record: AttendanceRecord = {
+    id: uid('at'),
+    employeeId: emp.id,
+    date,
+    checkIn: inDate.toISOString(),
+    ...(outIso ? { checkOut: outIso } : {}),
+    lateMinutes: late,
+    source: 'manual',
+    note: (input.note ?? '').trim(),
+  }
+
+  update((s) => ({
+    ...s,
+    attendance: [record, ...s.attendance],
+    audit: [
+      makeAudit(
+        'Absensi',
+        record.id,
+        `${emp.name} · ${date}`,
+        'Tambah absensi manual',
+        '-',
+        `${record.checkIn} s/d ${record.checkOut ?? '-'} · telat ${record.lateMinutes} mnt${record.note ? ` · ${record.note}` : ''}`,
+      ),
+      ...s.audit,
+    ],
+  }))
+  return record
+}
+
+/**
+ * Koreksi absensi oleh Owner (bukan hapus). Mendukung edit penuh seluruh field absensi,
  * memvalidasi urutan jam masuk/pulang, dan mencatat nilai sebelum/sesudah di Audit.
  */
 export function correctAttendance(
@@ -258,6 +324,11 @@ export function correctAttendance(
   }
   const current = getState().attendance.find((a) => a.id === id)
   if (!current) throw new Error('Catatan absensi tidak ditemukan.')
+
+  const nextEmployeeId = patch.employeeId ?? current.employeeId
+  if (!getState().employees.some((e) => e.id === nextEmployeeId)) {
+    throw new Error('Karyawan tidak ditemukan.')
+  }
 
   const nextCheckIn = patch.checkIn !== undefined ? patch.checkIn : current.checkIn
   const inDate = new Date(nextCheckIn)
@@ -276,30 +347,38 @@ export function correctAttendance(
   }
 
   const checkInChanged = new Date(nextCheckIn).toISOString() !== new Date(current.checkIn).toISOString()
-  const nextLate = checkInChanged
-    ? lateMinutes(shiftFor(current.employeeId, weekdayIndex(inDate)), inDate)
-    : current.lateMinutes
+  const nextLate =
+    patch.lateMinutes !== undefined && Number.isFinite(patch.lateMinutes)
+      ? Math.max(0, Math.round(patch.lateMinutes))
+      : checkInChanged || nextEmployeeId !== current.employeeId
+        ? lateMinutes(shiftFor(nextEmployeeId, weekdayIndex(inDate)), inDate)
+        : current.lateMinutes
 
+  const nextDate = patch.date?.trim() || (checkInChanged ? dateKey(inDate) : current.date)
   const nextNote = patch.note !== undefined ? patch.note.trim() : current.note
   const updated: AttendanceRecord = {
     ...current,
+    employeeId: nextEmployeeId,
+    date: nextDate,
     checkIn: inDate.toISOString(),
     ...(nextCheckOut !== undefined ? { checkOut: new Date(nextCheckOut).toISOString() } : { checkOut: undefined }),
     lateMinutes: nextLate,
+    source: patch.source ?? current.source,
     note: nextNote,
+    ...(patch.clearPhotos ? { photoIn: undefined, photoOut: undefined } : {}),
     corrected: true,
     correctedReason: why,
   }
 
-  const empName = getState().employees.find((e) => e.id === current.employeeId)?.name ?? current.employeeId
+  const empName = getState().employees.find((e) => e.id === nextEmployeeId)?.name ?? nextEmployeeId
   const fmt = (a: AttendanceRecord) =>
-    `${a.checkIn} s/d ${a.checkOut ?? '-'} · telat ${a.lateMinutes} mnt${a.note ? ` · ${a.note}` : ''}`
+    `${a.date} · ${a.checkIn} s/d ${a.checkOut ?? '-'} · telat ${a.lateMinutes} mnt · ${a.source}${a.note ? ` · ${a.note}` : ''}`
 
   update((s) => ({
     ...s,
     attendance: s.attendance.map((a) => (a.id === id ? updated : a)),
     audit: [
-      makeAudit('Absensi', id, `${empName} · ${current.date}`, 'Koreksi absensi', fmt(current), `${fmt(updated)}. Alasan: ${why}`),
+      makeAudit('Absensi', id, `${empName} · ${nextDate}`, 'Koreksi absensi', fmt(current), `${fmt(updated)}. Alasan: ${why}`),
       ...s.audit,
     ],
   }))

@@ -1,13 +1,16 @@
-import { Download, Pencil } from 'lucide-react'
+import { Download, Pencil, Plus } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { DeleteButton } from '@/components/ConfirmDialog'
 import { Card, Hint, inputClass, primaryButton, StatusChip } from '@/components/ui'
 import { deleteAttendance } from '@/data/admin'
-import { correctAttendance } from '@/data/attendance'
+import { correctAttendance, createManualAttendance } from '@/data/attendance'
 import { useStore, type AttendanceRecord } from '@/data/store'
 import { attendanceCsv, classifyAttendanceRecord, sessionStatusLabel, summarizeAttendance } from '@/lib/attendance-summary'
 import { inRange, periodLabel, periodRange, type Period } from '@/lib/finance'
-import { formatDuration, slotLabel, weekdayIndex } from '@/lib/shifts'
+import { sanitizeIntegerInput } from '@/lib/input-sanitize'
+import { dateKey, formatDuration, slotLabel, weekdayIndex } from '@/lib/shifts'
+
+const DAY_OFF_TAG = 'Masuk di hari libur (+Rp20.000)'
 
 const periods: Period[] = ['today', 'week', 'month']
 const time = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' })
@@ -39,10 +42,29 @@ export function AttendancePage() {
   const [period, setPeriod] = useState<Period>('week')
   const [employeeId, setEmployeeId] = useState('all')
   const [statusFilter, setStatusFilter] = useState<'all' | 'late' | 'incomplete'>('all')
+
+  // State tambah absensi manual oleh Owner
+  const [addOpen, setAddOpen] = useState(false)
+  const [addEmpId, setAddEmpId] = useState('')
+  const [addDate, setAddDate] = useState(() => dateKey(new Date()))
+  const [addIn, setAddIn] = useState('08:00')
+  const [addOut, setAddOut] = useState('')
+  const [addLate, setAddLate] = useState('')
+  const [addDayOff, setAddDayOff] = useState(false)
+  const [addNote, setAddNote] = useState('')
+  const [addError, setAddError] = useState<string | null>(null)
+
+  // State edit penuh oleh Owner
   const [editing, setEditing] = useState<AttendanceRecord | null>(null)
+  const [editEmpId, setEditEmpId] = useState('')
+  const [editDate, setEditDate] = useState('')
   const [editIn, setEditIn] = useState('')
   const [editOut, setEditOut] = useState('')
+  const [editLate, setEditLate] = useState('')
+  const [editSource, setEditSource] = useState<'selfie' | 'manual'>('selfie')
+  const [editDayOff, setEditDayOff] = useState(false)
   const [editNote, setEditNote] = useState('')
+  const [editClearPhotos, setEditClearPhotos] = useState(false)
   const [editReason, setEditReason] = useState('')
   const [editError, setEditError] = useState<string | null>(null)
 
@@ -67,12 +89,61 @@ export function AttendancePage() {
 
   const name = (id: string) => employees.find((e) => e.id === id)?.name ?? id
 
+  function openAdd() {
+    setEditing(null)
+    setAddOpen((v) => !v)
+    setAddEmpId(employees.find((e) => e.active)?.id ?? employees[0]?.id ?? '')
+    setAddDate(dateKey(new Date()))
+    setAddIn('08:00')
+    setAddOut('')
+    setAddLate('')
+    setAddDayOff(false)
+    setAddNote('')
+    setAddError(null)
+  }
+
+  function submitAdd(e: FormEvent) {
+    e.preventDefault()
+    setAddError(null)
+    try {
+      const checkInIso = new Date(`${addDate}T${addIn || '08:00'}`).toISOString()
+      const checkOutIso = addOut ? new Date(`${addDate}T${addOut}`).toISOString() : null
+      const baseNote = addNote.trim()
+      const finalNote = addDayOff
+        ? baseNote.toLowerCase().includes('masuk di hari libur')
+          ? baseNote
+          : baseNote
+            ? `${DAY_OFF_TAG} · ${baseNote}`
+            : DAY_OFF_TAG
+        : baseNote
+      createManualAttendance({
+        employeeId: addEmpId,
+        date: addDate,
+        checkIn: checkInIso,
+        checkOut: checkOutIso,
+        ...(addLate !== '' ? { lateMinutes: Number(addLate) } : {}),
+        note: finalNote,
+      })
+      setAddOpen(false)
+    } catch (err) {
+      setAddError(err instanceof Error ? err.message : 'Gagal menambah absensi.')
+    }
+  }
+
   function openCorrection(r: AttendanceRecord) {
+    setAddOpen(false)
     setEditing(r)
+    setEditEmpId(r.employeeId)
+    setEditDate(r.date)
     setEditIn(toLocalInput(r.checkIn))
     setEditOut(toLocalInput(r.checkOut))
+    setEditLate(String(r.lateMinutes))
+    setEditSource(r.source)
+    const hasDayOff = r.note.toLowerCase().includes('masuk di hari libur')
+    setEditDayOff(hasDayOff)
     setEditNote(r.note)
-    setEditReason('')
+    setEditClearPhotos(false)
+    setEditReason('Diubah langsung oleh Owner')
     setEditError(null)
   }
 
@@ -81,14 +152,29 @@ export function AttendancePage() {
     if (!editing) return
     setEditError(null)
     try {
+      let finalNote = editNote.trim()
+      const hasTag = finalNote.toLowerCase().includes('masuk di hari libur')
+      if (editDayOff && !hasTag) {
+        finalNote = finalNote ? `${DAY_OFF_TAG} · ${finalNote}` : DAY_OFF_TAG
+      } else if (!editDayOff && hasTag) {
+        finalNote = finalNote
+          .replace(/Masuk di hari libur \(\+Rp20\.000\)\s*·?\s*/gi, '')
+          .replace(/Masuk di hari libur\s*·?\s*/gi, '')
+          .trim()
+      }
       correctAttendance(
         editing.id,
         {
+          employeeId: editEmpId,
+          date: editDate,
           checkIn: editIn ? new Date(editIn).toISOString() : editing.checkIn,
           checkOut: editOut ? new Date(editOut).toISOString() : null,
-          note: editNote,
+          ...(editLate !== '' ? { lateMinutes: Number(editLate) } : {}),
+          source: editSource,
+          note: finalNote,
+          clearPhotos: editClearPhotos,
         },
-        editReason,
+        editReason.trim() || 'Diubah langsung oleh Owner',
       )
       setEditing(null)
     } catch (err) {
@@ -100,17 +186,84 @@ export function AttendancePage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-2xl font-bold sm:text-3xl">Absensi</h1>
-        <button
-          type="button"
-          onClick={() => downloadCsv(`absensi-${period}.csv`, attendanceCsv(records, employees, now))}
-          className="btn btn-secondary btn-sm"
-        >
-          <Download className="size-4" aria-hidden />
-          Ekspor CSV
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={openAdd} className="btn btn-accent btn-sm">
+            <Plus className="size-4" aria-hidden />
+            Tambah Absensi
+          </button>
+          <button
+            type="button"
+            onClick={() => downloadCsv(`absensi-${period}.csv`, attendanceCsv(records, employees, now))}
+            className="btn btn-secondary btn-sm"
+          >
+            <Download className="size-4" aria-hidden />
+            Ekspor CSV
+          </button>
+        </div>
       </div>
 
-      <Hint>Absensi dibuat karyawan dari akunnya (selfie) atau lewat pengajuan Lupa Absen yang kamu setujui. Koreksi owner tercatat di Audit tanpa menghapus data lama.</Hint>
+      <Hint>Owner memiliki kontrol penuh untuk menambah, mengedit seluruh data absensi (karyawan, tanggal, jam, keterlambatan, status hari libur, catatan), dan menghapus catatan absensi. Semua perubahan tercatat di Audit.</Hint>
+
+      {addOpen && (
+        <Card>
+          <h2 className="mb-3 text-base font-bold">Tambah Absensi Manual (Owner)</h2>
+          <form onSubmit={submitAdd} noValidate className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <label className="block text-sm font-semibold">
+              Karyawan
+              <select value={addEmpId} onChange={(e) => setAddEmpId(e.target.value)} className={`${inputClass} mt-1.5`}>
+                {employees.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm font-semibold">
+              Tanggal
+              <input type="date" value={addDate} onChange={(e) => setAddDate(e.target.value)} className={`${inputClass} mt-1.5`} />
+            </label>
+            <label className="block text-sm font-semibold">
+              Jam masuk
+              <input type="time" value={addIn} onChange={(e) => setAddIn(e.target.value)} className={`${inputClass} mt-1.5`} />
+            </label>
+            <label className="block text-sm font-semibold">
+              Jam pulang (opsional)
+              <input type="time" value={addOut} onChange={(e) => setAddOut(e.target.value)} className={`${inputClass} mt-1.5`} />
+            </label>
+            <label className="block text-sm font-semibold">
+              Menit terlambat (kosong = otomatis)
+              <input
+                inputMode="numeric"
+                value={addLate}
+                onChange={(e) => setAddLate(sanitizeIntegerInput(e.target.value))}
+                placeholder="0"
+                className={`${inputClass} mt-1.5`}
+              />
+            </label>
+            <label className="block text-sm font-semibold">
+              Catatan (opsional)
+              <input value={addNote} onChange={(e) => setAddNote(e.target.value)} className={`${inputClass} mt-1.5`} />
+            </label>
+            <label className="flex items-center gap-2 text-sm font-semibold sm:col-span-2 lg:col-span-3">
+              <input type="checkbox" checked={addDayOff} onChange={(e) => setAddDayOff(e.target.checked)} />
+              Tandai masuk di hari libur (+Rp20.000)
+            </label>
+            <div className="flex gap-2 sm:col-span-2 lg:col-span-3">
+              <button type="submit" className={primaryButton}>
+                Simpan Absensi
+              </button>
+              <button type="button" onClick={() => setAddOpen(false)} className="btn btn-secondary">
+                Batal
+              </button>
+            </div>
+          </form>
+          {addError && (
+            <p role="alert" className="mt-3 text-sm font-medium text-danger">
+              {addError}
+            </p>
+          )}
+        </Card>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="seg" role="group" aria-label="Periode">
@@ -188,9 +341,30 @@ export function AttendancePage() {
       {editing && (
         <Card>
           <h2 className="mb-3 text-base font-bold">
-            Koreksi Absensi · {name(editing.employeeId)} ({editing.date})
+            Edit Penuh Absensi · {name(editing.employeeId)} ({editing.date})
           </h2>
-          <form onSubmit={submitCorrection} noValidate className="grid gap-3 sm:grid-cols-2">
+          <form onSubmit={submitCorrection} noValidate className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <label className="block text-sm font-semibold">
+              Karyawan
+              <select value={editEmpId} onChange={(e) => setEditEmpId(e.target.value)} className={`${inputClass} mt-1.5`}>
+                {employees.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm font-semibold">
+              Tanggal
+              <input type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} className={`${inputClass} mt-1.5`} />
+            </label>
+            <label className="block text-sm font-semibold">
+              Sumber absen
+              <select value={editSource} onChange={(e) => setEditSource(e.target.value as 'selfie' | 'manual')} className={`${inputClass} mt-1.5`}>
+                <option value="selfie">Selfie</option>
+                <option value="manual">Manual</option>
+              </select>
+            </label>
             <label className="block text-sm font-semibold">
               Jam masuk
               <input type="datetime-local" value={editIn} onChange={(e) => setEditIn(e.target.value)} className={`${inputClass} mt-1.5`} />
@@ -200,16 +374,36 @@ export function AttendancePage() {
               <input type="datetime-local" value={editOut} onChange={(e) => setEditOut(e.target.value)} className={`${inputClass} mt-1.5`} />
             </label>
             <label className="block text-sm font-semibold">
+              Menit terlambat (0 = tepat waktu)
+              <input
+                inputMode="numeric"
+                value={editLate}
+                onChange={(e) => setEditLate(sanitizeIntegerInput(e.target.value))}
+                placeholder="0"
+                className={`${inputClass} mt-1.5`}
+              />
+            </label>
+            <label className="block text-sm font-semibold sm:col-span-2">
               Catatan
               <input value={editNote} onChange={(e) => setEditNote(e.target.value)} className={`${inputClass} mt-1.5`} />
             </label>
             <label className="block text-sm font-semibold">
-              Alasan koreksi (wajib, min. 5 karakter)
+              Alasan edit (tercatat di Audit)
               <input value={editReason} onChange={(e) => setEditReason(e.target.value)} className={`${inputClass} mt-1.5`} />
             </label>
-            <div className="flex gap-2 sm:col-span-2">
+            <label className="flex items-center gap-2 text-sm font-semibold sm:col-span-2 lg:col-span-3">
+              <input type="checkbox" checked={editDayOff} onChange={(e) => setEditDayOff(e.target.checked)} />
+              Tandai masuk di hari libur (+Rp20.000)
+            </label>
+            {(editing.photoIn || editing.photoOut) && (
+              <label className="flex items-center gap-2 text-sm font-semibold text-danger sm:col-span-2 lg:col-span-3">
+                <input type="checkbox" checked={editClearPhotos} onChange={(e) => setEditClearPhotos(e.target.checked)} />
+                Hapus foto selfie pada catatan absen ini
+              </label>
+            )}
+            <div className="flex gap-2 sm:col-span-2 lg:col-span-3">
               <button type="submit" className={primaryButton}>
-                Simpan Koreksi
+                Simpan Perubahan
               </button>
               <button type="button" onClick={() => setEditing(null)} className="btn btn-secondary">
                 Batal
