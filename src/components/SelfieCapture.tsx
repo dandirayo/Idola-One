@@ -1,19 +1,21 @@
-import { Camera, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Camera, Image as ImageIcon, Smartphone, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { isBackendMode } from '@/lib/api'
 
-const MAX_WIDTH = 320
+const MAX_WIDTH = 360
 
 /** Mengecilkan gambar ke lebar maksimum dan mengubahnya menjadi JPEG kecil (data URL). */
 function toSmallJpeg(source: CanvasImageSource, width: number, height: number): string {
+  if (!width || !height) throw new Error('Dimensi gambar tidak valid.')
   const scale = Math.min(1, MAX_WIDTH / width)
   const canvas = document.createElement('canvas')
-  canvas.width = Math.round(width * scale)
-  canvas.height = Math.round(height * scale)
+  canvas.width = Math.max(1, Math.round(width * scale))
+  canvas.height = Math.max(1, Math.round(height * scale))
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Kanvas tidak tersedia.')
   ctx.drawImage(source, 0, 0, canvas.width, canvas.height)
-  return canvas.toDataURL('image/jpeg', 0.6)
+  return canvas.toDataURL('image/jpeg', 0.65)
 }
 
 /** Foto contoh untuk pratinjau tanpa kamera. Jelas bertuliskan CONTOH. */
@@ -33,24 +35,50 @@ function samplePhoto(): string {
   return canvas.toDataURL('image/jpeg', 0.6)
 }
 
+function describeCameraError(err: unknown): string {
+  const name = err instanceof DOMException ? err.name : ''
+  if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+    return 'Izin kamera ditolak browser. Aktifkan izin kamera di pengaturan situs, atau gunakan tombol "Kamera HP Bawaan" di bawah.'
+  }
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+    return 'Kamera tidak terdeteksi di perangkat ini. Gunakan tombol "Kamera HP Bawaan" atau "Pilih dari Galeri".'
+  }
+  if (name === 'NotReadableError' || name === 'TrackStartError') {
+    return 'Kamera sedang digunakan aplikasi lain. Tutup aplikasi kamera lain lalu coba lagi, atau pakai "Kamera HP Bawaan".'
+  }
+  return 'Kamera langsung tidak dapat dibuka di browser ini. Gunakan tombol "Kamera HP Bawaan" di bawah.'
+}
+
 /**
- * Dialog pengambilan selfie. Memakai kamera depan lewat getUserMedia. Bila kamera
- * tidak tersedia atau izin ditolak, pengguna bisa memilih foto lewat kamera
- * perangkat (input file). Aliran kamera selalu dihentikan saat ditutup.
+ * Dialog pengambilan selfie lintas browser (Chrome, Edge, Firefox, Safari, Samsung Internet, MIUI/Android).
+ * 1. WebRTC getUserMedia (progressive fallback: facingMode ideal user -> video: true) dengan useEffect mount-safe.
+ * 2. Native Android/iOS camera intent (<input type="file" accept="image/*" capture="user" />).
+ * 3. Fallback galeri/file standar (<input type="file" accept="image/*" />).
  */
 export function SelfieCapture({ title, onCapture, onCancel }: { title: string; onCapture: (photo: string) => void; onCancel: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const [live, setLive] = useState(false)
+  const [ready, setReady] = useState(false)
+  const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const backendMode = isBackendMode()
+  const supportsGetUserMedia =
+    typeof window !== 'undefined' &&
+    window.isSecureContext !== false &&
+    Boolean(navigator.mediaDevices?.getUserMedia)
 
   const stop = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop())
     streamRef.current = null
+    if (videoRef.current) videoRef.current.srcObject = null
     setLive(false)
+    setReady(false)
   }, [])
 
   useEffect(() => stop, [stop])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -62,62 +90,116 @@ export function SelfieCapture({ title, onCapture, onCancel }: { title: string; o
     return () => document.removeEventListener('keydown', onKey)
   }, [onCancel, stop])
 
+  // Pasang MediaStream ke elemen <video> SETELAH render selesai (menghindari race condition rAF di Android/Firefox)
+  useEffect(() => {
+    if (!live || !streamRef.current || !videoRef.current) return
+    const v = videoRef.current
+    v.srcObject = streamRef.current
+    v.setAttribute('playsinline', 'true')
+    v.muted = true
+    const playPromise = v.play()
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        setError('Autoplay video kamera diblokir browser. Gunakan tombol "Kamera HP Bawaan" di bawah.')
+      })
+    }
+  }, [live])
+
   async function start() {
     setError(null)
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setError('Kamera tidak tersedia di browser ini. Gunakan tombol "Pilih foto" di bawah.')
+    if (!window.isSecureContext) {
+      setError('Akses kamera langsung wajib melalui HTTPS. Gunakan tombol "Kamera HP Bawaan" di bawah.')
       return
     }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError('Browser ini tidak mendukung kamera langsung. Gunakan tombol "Kamera HP Bawaan" di bawah.')
+      return
+    }
+    setStarting(true)
+    setReady(false)
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false })
+      let stream: MediaStream
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'user' }, width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false,
+        })
+      } catch (firstErr) {
+        const errName = firstErr instanceof DOMException ? firstErr.name : ''
+        // Jika constraint kamera depan ditolak (Firefox/Android tertentu/tablet), fallback ke kamera apa saja
+        if (errName === 'OverconstrainedError' || errName === 'NotFoundError' || errName === 'AbortError') {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+        } else {
+          throw firstErr
+        }
+      }
       streamRef.current = stream
       setLive(true)
-      // elemen video baru muncul setelah render
-      requestAnimationFrame(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream
-          void videoRef.current.play()
-        }
-      })
-    } catch {
-      setError('Izin kamera ditolak atau kamera tidak ditemukan. Gunakan tombol "Pilih foto" di bawah.')
+    } catch (err) {
+      setError(describeCameraError(err))
+    } finally {
+      setStarting(false)
     }
   }
 
   function snap() {
     const v = videoRef.current
-    if (!v || !v.videoWidth) return setError('Kamera belum siap. Tunggu sebentar.')
+    if (!v || !v.videoWidth || !v.videoHeight) {
+      setError('Kamera sedang memuat frame. Tunggu 1 detik lalu tekan "Ambil foto" lagi.')
+      return
+    }
     try {
       const photo = toSmallJpeg(v, v.videoWidth, v.videoHeight)
       stop()
       onCapture(photo)
     } catch {
-      setError('Gagal mengambil foto. Coba lagi.')
+      setError('Gagal menangkap gambar dari kamera. Coba gunakan "Kamera HP Bawaan".')
     }
   }
 
-  function fromFile(file: File | undefined) {
+  function handleFileInput(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    // Reset value agar percobaan ulang dengan file/kamera tetap memicu onChange di Android
+    e.target.value = ''
     if (!file) return
-    const img = new Image()
-    const url = URL.createObjectURL(file)
-    img.onload = () => {
-      try {
-        onCapture(toSmallJpeg(img, img.naturalWidth, img.naturalHeight))
-      } catch {
-        setError('Gagal membaca foto. Coba lagi.')
-      } finally {
-        URL.revokeObjectURL(url)
+    setError(null)
+
+    const decodeImageSrc = (src: string, revoke?: () => void) => {
+      const img = new Image()
+      img.onload = () => {
+        try {
+          const jpeg = toSmallJpeg(img, img.naturalWidth, img.naturalHeight)
+          stop()
+          onCapture(jpeg)
+        } catch {
+          setError('Gagal memproses foto. Coba ambil ulang.')
+        } finally {
+          revoke?.()
+        }
       }
+      img.onerror = () => {
+        revoke?.()
+        setError('Format gambar tidak dapat dibaca browser ini. Coba ambil ulang dengan kamera bawaan.')
+      }
+      img.src = src
     }
-    img.onerror = () => {
-      URL.revokeObjectURL(url)
-      setError('File itu bukan gambar yang bisa dibaca.')
+
+    try {
+      const url = URL.createObjectURL(file)
+      decodeImageSrc(url, () => URL.revokeObjectURL(url))
+    } catch {
+      const reader = new FileReader()
+      reader.onload = () => {
+        if (typeof reader.result === 'string') decodeImageSrc(reader.result)
+        else setError('Gagal membaca file gambar.')
+      }
+      reader.onerror = () => setError('Gagal membaca file gambar.')
+      reader.readAsDataURL(file)
     }
-    img.src = url
   }
 
   return createPortal(
-    <div className="screen-only fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="screen-only fixed inset-0 z-50 grid place-items-end sm:place-items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
       <button
         type="button"
         aria-label="Tutup"
@@ -127,7 +209,7 @@ export function SelfieCapture({ title, onCapture, onCancel }: { title: string; o
           onCancel()
         }}
       />
-      <div className="relative w-full max-w-sm rounded-[1.5rem] bg-surface p-5 shadow-card">
+      <div className="relative max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-t-[1.5rem] bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-card sm:rounded-[1.5rem] sm:pb-5">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="text-lg font-bold">{title}</h2>
           <button
@@ -143,16 +225,38 @@ export function SelfieCapture({ title, onCapture, onCancel }: { title: string; o
           </button>
         </div>
 
-        <div className="grid aspect-[4/3] place-items-center overflow-hidden rounded-2xl bg-canvas">
+        <div className="relative grid aspect-[4/3] place-items-center overflow-hidden rounded-2xl bg-canvas">
           {live ? (
-            <video ref={videoRef} playsInline muted className="size-full -scale-x-100 object-cover" />
+            <>
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                onLoadedMetadata={() => setReady(true)}
+                onCanPlay={() => setReady(true)}
+                className="size-full -scale-x-100 object-cover"
+              />
+              {!ready && (
+                <span className="absolute rounded-full bg-sidebar/80 px-3 py-1 text-xs font-semibold text-white">
+                  Menyiapkan kamera...
+                </span>
+              )}
+            </>
           ) : (
-            <Camera className="size-10 text-muted" aria-hidden />
+            <div className="flex flex-col items-center gap-2 px-4 text-center text-muted">
+              <Camera className="size-10" aria-hidden />
+              <span className="text-xs">
+                {supportsGetUserMedia
+                  ? 'Tekan "Buka kamera" atau gunakan "Kamera HP Bawaan".'
+                  : 'Gunakan tombol "Kamera HP Bawaan" di bawah untuk mengambil selfie.'}
+              </span>
+            </div>
           )}
         </div>
 
         {error && (
-          <p role="alert" className="mt-3 text-sm font-medium text-danger">
+          <p role="alert" className="mt-3 rounded-xl bg-peach px-3 py-2 text-xs font-semibold text-danger">
             {error}
           </p>
         )}
@@ -160,27 +264,42 @@ export function SelfieCapture({ title, onCapture, onCancel }: { title: string; o
         <div className="mt-4 space-y-2">
           {live ? (
             <button type="button" onClick={snap} className="btn btn-primary w-full">
-              Ambil foto
+              <Camera className="size-4" aria-hidden />
+              Ambil foto sekarang
             </button>
           ) : (
-            <button type="button" onClick={() => void start()} className="btn btn-primary w-full">
-              Buka kamera
+            supportsGetUserMedia && (
+              <button type="button" disabled={starting} onClick={() => void start()} className="btn btn-primary w-full">
+                <Camera className="size-4" aria-hidden />
+                {starting ? 'Membuka kamera...' : 'Buka kamera langsung'}
+              </button>
+            )
+          )}
+
+          <label className="btn btn-accent w-full">
+            <Smartphone className="size-4" aria-hidden />
+            Kamera HP Bawaan (Rekomendasi Android)
+            <input type="file" accept="image/*" capture="user" className="sr-only" onChange={handleFileInput} />
+          </label>
+
+          <label className="btn btn-secondary w-full">
+            <ImageIcon className="size-4" aria-hidden />
+            Pilih dari Galeri / File
+            <input type="file" accept="image/*" className="sr-only" onChange={handleFileInput} />
+          </label>
+
+          {!backendMode && (
+            <button
+              type="button"
+              onClick={() => {
+                stop()
+                onCapture(samplePhoto())
+              }}
+              className="btn btn-ghost btn-sm w-full"
+            >
+              Pakai foto contoh (hanya pratinjau)
             </button>
           )}
-          <label className="btn btn-secondary w-full">
-            Pilih foto
-            <input type="file" accept="image/*" capture="user" className="sr-only" onChange={(e) => fromFile(e.target.files?.[0])} />
-          </label>
-          <button
-            type="button"
-            onClick={() => {
-              stop()
-              onCapture(samplePhoto())
-            }}
-            className="btn btn-ghost btn-sm w-full"
-          >
-            Pakai foto contoh (hanya pratinjau)
-          </button>
         </div>
       </div>
     </div>,
