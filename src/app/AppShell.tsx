@@ -199,7 +199,7 @@ export function AppShell() {
   )
 
   return (
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-canvas lg:mx-auto lg:h-auto lg:min-h-screen lg:max-w-[1600px] lg:overflow-visible lg:px-5 lg:pb-5">
+    <div className="fixed inset-0 flex flex-col overflow-hidden bg-canvas lg:static lg:mx-auto lg:h-auto lg:min-h-screen lg:max-w-[1600px] lg:overflow-visible lg:px-5 lg:pb-5">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-sidebar focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"

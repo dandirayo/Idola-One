@@ -666,14 +666,11 @@ export function OrderNewPage() {
         </aside>
       </div>
 
-      {/* HP: total dan tombol simpan menempel di atas bilah navigasi bawah */}
-      <div
-        className="fixed inset-x-0 z-20 flex items-center gap-3 border-t border-line bg-surface px-4 py-3 lg:hidden"
-        style={{ bottom: 'calc(4rem + env(safe-area-inset-bottom))', boxShadow: '0 -4px 16px rgb(27 27 40 / 0.06)' }}
-      >
+      {/* HP: total dan tombol simpan nempel di paling bawah konten (tidak melayang / windowed) */}
+      <div className="-mx-4 mt-2 flex items-center gap-3 border-t border-line bg-surface px-4 py-3.5 sm:-mx-5 sm:px-5 lg:hidden">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-muted">Perkiraan total</p>
-          <p className="text-xl font-bold tabular-nums">{formatRupiah(estimate)}</p>
+          <p className="text-xs font-semibold text-muted">Perkiraan total</p>
+          <p className="text-lg font-bold tabular-nums">{formatRupiah(estimate)}</p>
         </div>
         <button type="submit" disabled={submitting} className={`${primaryButton} btn-lg ml-auto flex-1 sm:flex-none`}>
           {submitting ? 'Menyimpan...' : 'Simpan Pesanan'}
