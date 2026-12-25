@@ -3,7 +3,7 @@ import { BottomNav } from '@/components/BottomNav'
 import { LogoMark } from '@/components/LogoMark'
 import { OfflineBanner } from '@/components/OfflineBanner'
 import { concept, routeIcons } from '@/lib/icons'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useStore } from '@/data/store'
 import { accessibleBusinesses, canOpen, navFor, type BusinessKind, type Role } from '@/lib/access'
@@ -125,6 +125,11 @@ export function AppShell() {
   const location = useLocation()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
+  const mainRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 })
+  }, [location.pathname])
 
   useEffect(() => {
     if (!open) return
@@ -194,7 +199,7 @@ export function AppShell() {
   )
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-[1600px] flex-col px-4 pb-28 sm:px-5 sm:pb-28 lg:pb-5">
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-canvas lg:mx-auto lg:h-auto lg:min-h-screen lg:max-w-[1600px] lg:overflow-visible lg:px-5 lg:pb-5">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-sidebar focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
@@ -203,14 +208,14 @@ export function AppShell() {
       </a>
       {/* HP dan tablet: keterangan pratinjau satu baris di atas top bar. Desktop: ringkas di dalam top bar. */}
       {!barClosed && (
-        <div role="note" className="mt-3 flex items-center gap-2 rounded-2xl bg-sidebar py-0.5 pl-4 pr-0.5 text-xs font-semibold text-white print:hidden lg:hidden">
+        <div role="note" className="mx-4 mt-2 flex shrink-0 items-center gap-2 rounded-2xl bg-sidebar py-0.5 pl-4 pr-0.5 text-xs font-semibold text-white print:hidden sm:mx-5 lg:hidden">
           {previewText}
         </div>
       )}
 
       {/* Top bar selebar kontainer dengan jarak kiri dan kanan tetap. Tinggi dari --topbar-h. */}
       <header
-        className="z-20 flex shrink-0 items-center gap-2 bg-canvas sm:gap-3 lg:sticky lg:top-0"
+        className="z-20 flex shrink-0 items-center gap-2 bg-canvas px-4 sm:gap-3 sm:px-5 lg:sticky lg:top-0 lg:px-0"
         style={{ height: 'var(--topbar-h)' }}
       >
         <div className="min-w-0 flex-1 lg:w-64 lg:flex-none lg:shrink-0">
@@ -282,7 +287,7 @@ export function AppShell() {
       </header>
 
       {/* Sidebar dan isi halaman mulai di garis yang sama, tepat di bawah top bar. */}
-      <div className="flex flex-1 items-start gap-6">
+      <div className="flex min-h-0 flex-1 items-start gap-6 overflow-hidden lg:overflow-visible">
         <aside
           className="sticky hidden w-64 shrink-0 lg:block"
           style={{ top: 'var(--topbar-h)', height: 'calc(100vh - var(--topbar-h) - var(--shell-gap))' }}
@@ -307,7 +312,13 @@ export function AppShell() {
           </div>
         )}
 
-        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
+        <main
+          ref={mainRef}
+          id="main-content"
+          tabIndex={-1}
+          className="h-full min-w-0 flex-1 overflow-y-auto overscroll-y-contain px-4 pb-6 pt-1 focus:outline-none sm:px-5 lg:h-auto lg:overflow-visible lg:px-0 lg:pb-0 lg:pt-0"
+          style={{ WebkitOverflowScrolling: 'touch' }}
+        >
           <OfflineBanner />
           {allowed ? <Outlet /> : <AccessDeniedPage kind={business.kind} />}
         </main>

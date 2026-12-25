@@ -498,18 +498,18 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.25rem;
-    height: 4rem;
-    font-size: 0.75rem;
+    gap: 0.125rem;
+    height: 3.5rem;
+    font-size: 0.7rem;
     font-weight: 700;
     color: var(--color-muted);
     cursor: pointer;
-    transition: color 0.2s ease;
+    transition: color 0.1s ease-out;
   }
   .bottom-tab > span:first-child {
     display: grid;
     place-items: center;
-    padding: 0.125rem 1.25rem;
+    padding: 0.125rem 1rem;
     border-radius: 9999px;
   }
   .bottom-tab.is-active {
@@ -517,6 +517,10 @@
   }
   .bottom-tab.is-active > span:first-child {
     background-image: var(--grad-lime);
+  }
+
+  .card {
+    contain: layout style;
   }
 
   /* ---------- Chip status ---------- */

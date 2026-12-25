@@ -16,8 +16,12 @@ export function BottomNav({ role, kind, onMore }: { role: Role; kind: BusinessKi
   return (
     <nav
       aria-label="Menu cepat"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface print:hidden lg:hidden"
-      style={{ paddingBottom: 'env(safe-area-inset-bottom)', boxShadow: '0 -4px 16px rgb(27 27 40 / 0.06)' }}
+      className="z-30 shrink-0 border-t border-line bg-surface print:hidden lg:hidden"
+      style={{
+        paddingBottom: 'env(safe-area-inset-bottom)',
+        boxShadow: '0 -1px 8px rgb(27 27 40 / 0.05)',
+        transform: 'translateZ(0)',
+      }}
     >
       <ul className="mx-auto flex max-w-xl items-stretch">
         {entries.map(({ to, label }) => {
@@ -31,9 +35,9 @@ export function BottomNav({ role, kind, onMore }: { role: Role; kind: BusinessKi
                 className={({ isActive }) => `bottom-tab${isActive ? ' is-active' : ''}`}
               >
                 <span className="relative">
-                  {Icon && <Icon className="size-6" aria-hidden />}
+                  {Icon && <Icon className="size-5" aria-hidden />}
                   {badge > 0 && (
-                    <span className="absolute -right-2.5 -top-1.5 grid min-w-5 place-items-center rounded-full bg-danger px-1 text-[11px] font-bold leading-5 text-white">
+                    <span className="absolute -right-2.5 -top-1.5 grid min-w-5 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold leading-5 text-white">
                       {badge}
                     </span>
                   )}
@@ -46,7 +50,7 @@ export function BottomNav({ role, kind, onMore }: { role: Role; kind: BusinessKi
         <li className="flex-1">
           <button type="button" onClick={onMore} className="bottom-tab w-full">
             <span>
-              <Menu className="size-6" aria-hidden />
+              <Menu className="size-5" aria-hidden />
             </span>
             <span>Lainnya</span>
           </button>
