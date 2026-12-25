@@ -8,6 +8,7 @@ import { DataList } from '@/components/DataList'
 import { DeleteButton } from '@/components/ConfirmDialog'
 import { customerUsage, deleteCustomer } from '@/data/admin'
 import { Card, Hint, inputClass, primaryButton, StatusChip } from '@/components/ui'
+import { sanitizeLettersOnlyInput, sanitizePhoneInput } from '@/lib/input-sanitize'
 import { customerPoints } from '@/lib/points'
 import { addCustomer, setCustomerActive, updateCustomer, useStore, type Customer } from '@/data/store'
 
@@ -91,14 +92,15 @@ export function CustomersPage() {
           <form onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
             <label className="block text-sm font-semibold">
               Nama
-              <input value={name} onChange={(e) => setName(e.target.value)} className={`${inputClass} mt-1.5`} />
+              <input value={name} onChange={(e) => setName(sanitizeLettersOnlyInput(e.target.value))} className={`${inputClass} mt-1.5`} />
             </label>
             <label className="block text-sm font-semibold">
               Nomor WhatsApp
               <input
+                type="tel"
                 inputMode="tel"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => setPhone(sanitizePhoneInput(e.target.value))}
                 className={`${inputClass} mt-1.5`}
               />
             </label>

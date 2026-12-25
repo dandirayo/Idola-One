@@ -8,6 +8,7 @@ import { addExpense, useStore } from '@/data/store'
 import { balance, choiceLabel, choiceRange, inRangeOrAll, initialPeriod, type CashEntry, summarize } from '@/lib/finance'
 import { PeriodPicker } from '@/components/PeriodPicker'
 import { formatRupiah } from '@/lib/format'
+import { sanitizeIntegerInput } from '@/lib/input-sanitize'
 import { paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
 
 const dateTime = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -99,7 +100,7 @@ export function CashbookPage() {
               <input
                 inputMode="numeric"
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                onChange={(e) => setAmount(sanitizeIntegerInput(e.target.value))}
                 className={`${inputClass} mt-1.5`}
               />
             </label>

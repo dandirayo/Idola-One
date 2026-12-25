@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Card, inputClass, SectionTitle } from '@/components/ui'
 import { updateOrderKiloLines, useStore, type Order, type OrderItem } from '@/data/store'
 import { formatQty, formatRupiah } from '@/lib/format'
+import { sanitizeDecimalInput } from '@/lib/input-sanitize'
 import { orderTotal } from '@/lib/orders'
 
 interface Row {
@@ -86,7 +87,7 @@ export function KiloEditor({ order }: { order: Order }) {
                 <input
                   inputMode="decimal"
                   value={r.qty}
-                  onChange={(e) => setRows((prev) => prev.map((x, n) => (n === idx ? { ...x, qty: e.target.value } : x)))}
+                  onChange={(e) => setRows((prev) => prev.map((x, n) => (n === idx ? { ...x, qty: sanitizeDecimalInput(e.target.value) } : x)))}
                   className={`${inputClass} mt-1`}
                 />
               </label>

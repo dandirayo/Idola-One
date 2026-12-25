@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { Card, inputClass, primaryButton, TimeField } from '@/components/ui'
 import { createRequest, type RequestPayload } from '@/data/store'
 import { useAuth } from '@/lib/auth'
+import { sanitizeDecimalInput, sanitizeIntegerInput, sanitizeLettersOnlyInput } from '@/lib/input-sanitize'
 import { dateKey } from '@/lib/shifts'
 import { buildRequestDetail, expenseKinds, isMoneyRequest, leaveTypes, requestTypeLabel, type RequestFields, type RequestType } from '@/lib/requests'
 
@@ -84,7 +85,7 @@ export function RequestNewPage() {
             Nama pengaju
             <input
               value={requester}
-              onChange={(e) => setRequester(e.target.value)}
+              onChange={(e) => setRequester(sanitizeLettersOnlyInput(e.target.value))}
               readOnly={isEmployee}
               className={`${inputClass} mt-1.5 ${isEmployee ? 'opacity-70' : ''}`}
             />
@@ -98,11 +99,11 @@ export function RequestNewPage() {
               </label>
               <label className="block text-sm font-semibold">
                 Jumlah
-                <input inputMode="decimal" value={f.quantity ?? ''} onChange={(e) => set({ quantity: e.target.value })} className={`${inputClass} mt-1.5`} />
+                <input inputMode="decimal" value={f.quantity ?? ''} onChange={(e) => set({ quantity: sanitizeDecimalInput(e.target.value) })} className={`${inputClass} mt-1.5`} />
               </label>
               <label className="block text-sm font-semibold sm:col-span-2">
                 Satuan
-                <input value={f.unit ?? ''} onChange={(e) => set({ unit: e.target.value })} placeholder="Contoh: liter, botol, bungkus" className={`${inputClass} mt-1.5`} />
+                <input value={f.unit ?? ''} onChange={(e) => set({ unit: sanitizeLettersOnlyInput(e.target.value) })} placeholder="Contoh: liter, botol, bungkus" className={`${inputClass} mt-1.5`} />
               </label>
             </div>
           )}
@@ -137,7 +138,7 @@ export function RequestNewPage() {
               </label>
               <label className="block text-sm font-semibold">
                 Rekan pengganti
-                <input value={f.colleague ?? ''} onChange={(e) => set({ colleague: e.target.value })} className={`${inputClass} mt-1.5`} />
+                <input value={f.colleague ?? ''} onChange={(e) => set({ colleague: sanitizeLettersOnlyInput(e.target.value) })} className={`${inputClass} mt-1.5`} />
               </label>
               <label className="block text-sm font-semibold">
                 Shift asal
@@ -224,7 +225,7 @@ export function RequestNewPage() {
           {isMoneyRequest(type) && (
             <label className="block text-sm font-semibold">
               Nominal (Rp)
-              <input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${inputClass} mt-1.5`} />
+              <input inputMode="numeric" value={amount} onChange={(e) => setAmount(sanitizeIntegerInput(e.target.value))} className={`${inputClass} mt-1.5`} />
             </label>
           )}
 

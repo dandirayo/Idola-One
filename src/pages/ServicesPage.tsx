@@ -8,6 +8,7 @@ import { deleteService, serviceUsage } from '@/data/admin'
 import { Card, Hint, inputClass, primaryButton, StatusChip } from '@/components/ui'
 import { addService, addServiceCategory, allServiceCategories, deleteServiceCategory, renameServiceCategory, setServiceActive, updateService, useStore, type Service, type ServiceDetails } from '@/data/store'
 import { formatRupiah } from '@/lib/format'
+import { sanitizeIntegerInput, sanitizeLettersOnlyInput } from '@/lib/input-sanitize'
 import { unitLabel, type Unit } from '@/lib/orders'
 
 export function ServicesPage() {
@@ -204,7 +205,7 @@ export function ServicesPage() {
               <input
                 inputMode="numeric"
                 value={price}
-                onChange={(e) => setPrice(e.target.value)}
+                onChange={(e) => setPrice(sanitizeIntegerInput(e.target.value))}
                 className={`${inputClass} mt-1.5`}
               />
             </label>
@@ -218,11 +219,11 @@ export function ServicesPage() {
             </label>
             <label className="block text-sm font-semibold">
               Bahan (opsional)
-              <input value={det.material} onChange={(e) => setDet({ ...det, material: e.target.value })} placeholder="Kulit, Kanvas, ..." className={`${inputClass} mt-1.5`} />
+              <input value={det.material} onChange={(e) => setDet({ ...det, material: sanitizeLettersOnlyInput(e.target.value) })} placeholder="Kulit, Kanvas, ..." className={`${inputClass} mt-1.5`} />
             </label>
             <label className="block text-sm font-semibold">
               Estimasi selesai (jam)
-              <input inputMode="numeric" value={det.estimate} onChange={(e) => setDet({ ...det, estimate: e.target.value })} className={`${inputClass} mt-1.5`} />
+              <input inputMode="numeric" value={det.estimate} onChange={(e) => setDet({ ...det, estimate: sanitizeIntegerInput(e.target.value) })} className={`${inputClass} mt-1.5`} />
             </label>
             <div className="flex gap-2 sm:col-span-4">
               <button type="submit" className={primaryButton}>

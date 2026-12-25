@@ -15,6 +15,7 @@ import { Card, inputClass, orderStatusTone, paymentTone, primaryButton, SectionT
 import { addPayment, setOrderStatus, useStore } from '@/data/store'
 import { useAuth } from '@/lib/auth'
 import { formatQty, formatRupiah } from '@/lib/format'
+import { sanitizeIntegerInput } from '@/lib/input-sanitize'
 import {
   lineAmount,
   nextStatuses,
@@ -280,7 +281,7 @@ export function OrderDetailPage() {
                   inputMode="numeric"
                   placeholder={`Maks. ${formatRupiah(remaining)}`}
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  onChange={(e) => setAmount(sanitizeIntegerInput(e.target.value))}
                   className={inputClass}
                 />
                 <div className="flex gap-2">
@@ -325,7 +326,7 @@ export function OrderDetailPage() {
                       inputMode="numeric"
                       placeholder="Contoh: 50000"
                       value={cashTendered}
-                      onChange={(e) => setCashTendered(e.target.value)}
+                      onChange={(e) => setCashTendered(sanitizeIntegerInput(e.target.value))}
                       className={inputClass}
                     />
                     {(() => {

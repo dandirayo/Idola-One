@@ -22,6 +22,7 @@ import {
   type ReceiptFormatMode,
 } from '@/lib/printer'
 import { buildDocument, buildTestPage, COLUMNS, docKindLabel, type DocKind, type PaperWidth } from '@/lib/receipt'
+import { sanitizePhoneInput } from '@/lib/input-sanitize'
 
 const AUTO_PRINT_KEY = 'idola-one:auto-print'
 
@@ -160,7 +161,7 @@ export function SettingsPage() {
             </label>
             <label className="block text-sm font-semibold">
               Telepon
-              <input inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className={`${inputClass} mt-1.5`} />
+              <input type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(sanitizePhoneInput(e.target.value))} className={`${inputClass} mt-1.5`} />
             </label>
             <label className="block text-sm font-semibold">
               Alamat

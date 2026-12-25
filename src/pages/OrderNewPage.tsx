@@ -7,6 +7,7 @@ import { Card, inputClass, primaryButton, SectionTitle } from '@/components/ui'
 import { addCustomer, addService, allServiceCategories, createOrder, useStore, type OrderItem } from '@/data/store'
 import { useAuth } from '@/lib/auth'
 import { formatQty, formatRupiah } from '@/lib/format'
+import { sanitizeDecimalInput, sanitizeIntegerInput, sanitizeLettersOnlyInput, sanitizePhoneInput } from '@/lib/input-sanitize'
 import {
   isDecimalUnit,
   lineAmount,
@@ -277,15 +278,16 @@ export function OrderNewPage() {
                   aria-label="Nama pelanggan"
                   placeholder="Nama"
                   value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
+                  onChange={(e) => setNewName(sanitizeLettersOnlyInput(e.target.value))}
                   className={inputClass}
                 />
                 <input
                   aria-label="Nomor WhatsApp"
                   placeholder="Nomor WhatsApp"
+                  type="tel"
                   inputMode="tel"
                   value={newPhone}
-                  onChange={(e) => setNewPhone(e.target.value)}
+                  onChange={(e) => setNewPhone(sanitizePhoneInput(e.target.value))}
                   className={inputClass}
                 />
                 <button type="button" onClick={saveCustomer} className={primaryButton}>
@@ -427,7 +429,7 @@ export function OrderNewPage() {
                         inputMode="numeric"
                         placeholder="Misal: 25000"
                         value={newSvcPrice}
-                        onChange={(e) => setNewSvcPrice(e.target.value)}
+                        onChange={(e) => setNewSvcPrice(sanitizeIntegerInput(e.target.value))}
                         className={`${inputClass} mt-1 bg-surface`}
                       />
                     </label>
@@ -438,7 +440,7 @@ export function OrderNewPage() {
                         aria-label="Jumlah layanan baru"
                         inputMode="decimal"
                         value={newSvcQty}
-                        onChange={(e) => setNewSvcQty(e.target.value)}
+                        onChange={(e) => setNewSvcQty(sanitizeDecimalInput(e.target.value))}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault()
@@ -499,7 +501,7 @@ export function OrderNewPage() {
                   inputMode="decimal"
                   placeholder={selected?.unit === 'kg' ? 'Berat (kg)' : selected && isDecimalUnit(selected.unit) ? `Jumlah (${selected.unit})` : 'Jumlah'}
                   value={qty}
-                  onChange={(e) => setQty(e.target.value)}
+                  onChange={(e) => setQty(sanitizeDecimalInput(e.target.value))}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault()

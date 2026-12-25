@@ -6,6 +6,7 @@ import { deleteEmployee, employeeUsage } from '@/data/admin'
 import { Card, Hint, inputClass, primaryButton, StatusChip } from '@/components/ui'
 import { addEmployee, setEmployeeActive, updateEmployee, useStore, type Employee } from '@/data/store'
 import { formatRupiah } from '@/lib/format'
+import { sanitizeIntegerInput, sanitizeLettersOnlyInput } from '@/lib/input-sanitize'
 
 export function EmployeesPage() {
   const employees = useStore((s) => s.employees)
@@ -86,18 +87,18 @@ export function EmployeesPage() {
           <form onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-[1fr_1fr_12rem_auto_auto] sm:items-end">
             <label className="block text-sm font-semibold">
               Nama
-              <input value={name} onChange={(e) => setName(e.target.value)} className={`${inputClass} mt-1.5`} />
+              <input value={name} onChange={(e) => setName(sanitizeLettersOnlyInput(e.target.value))} className={`${inputClass} mt-1.5`} />
             </label>
             <label className="block text-sm font-semibold">
               Jabatan
-              <input value={position} onChange={(e) => setPosition(e.target.value)} className={`${inputClass} mt-1.5`} />
+              <input value={position} onChange={(e) => setPosition(sanitizeLettersOnlyInput(e.target.value))} className={`${inputClass} mt-1.5`} />
             </label>
             <label className="block text-sm font-semibold">
               Gaji mingguan (Rp)
               <input
                 inputMode="numeric"
                 value={salary}
-                onChange={(e) => setSalary(e.target.value)}
+                onChange={(e) => setSalary(sanitizeIntegerInput(e.target.value))}
                 className={`${inputClass} mt-1.5`}
               />
             </label>

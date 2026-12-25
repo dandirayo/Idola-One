@@ -6,6 +6,7 @@ import { AUTO_EXPENSE_CATEGORIES, deleteExpense, deleteManualCash, updateExpense
 import { useStore } from '@/data/store'
 import type { CashEntry } from '@/lib/finance'
 import { formatRupiah } from '@/lib/format'
+import { sanitizeIntegerInput } from '@/lib/input-sanitize'
 import { paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
 
 function EditDialog({ entry, expenseId, onClose }: { entry: CashEntry; expenseId?: string; onClose: () => void }) {
@@ -50,7 +51,7 @@ function EditDialog({ entry, expenseId, onClose }: { entry: CashEntry; expenseId
           </label>
           <label className="block text-sm font-semibold">
             Nominal (Rp)
-            <input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} className="field mt-1.5" />
+            <input inputMode="numeric" value={amount} onChange={(e) => setAmount(sanitizeIntegerInput(e.target.value))} className="field mt-1.5" />
           </label>
         </div>
         <label className="block text-sm font-semibold">

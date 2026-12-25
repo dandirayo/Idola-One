@@ -8,6 +8,7 @@ import { addPosProduct, movePosProduct, setPosProductActive, updatePosProduct } 
 import { useStore, type PosProduct } from '@/data/store'
 import { useAuth } from '@/lib/auth'
 import { formatRupiah } from '@/lib/format'
+import { sanitizeIntegerInput } from '@/lib/input-sanitize'
 
 export function PosProductsPage() {
   const { businessId, session } = useAuth()
@@ -89,7 +90,7 @@ export function PosProductsPage() {
             </label>
             <label className="block text-sm font-semibold">
               Harga (Rp)
-              <input inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} className={`${inputClass} mt-1.5`} />
+              <input inputMode="numeric" value={price} onChange={(e) => setPrice(sanitizeIntegerInput(e.target.value))} className={`${inputClass} mt-1.5`} />
             </label>
             <button type="submit" className={primaryButton}>
               {editing === 'new' ? 'Simpan' : 'Perbarui'}

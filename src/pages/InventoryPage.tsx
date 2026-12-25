@@ -15,6 +15,7 @@ import {
 } from '@/data/store'
 import { useAuth } from '@/lib/auth'
 import { formatQty } from '@/lib/format'
+import { sanitizeDecimalInput, sanitizeIntegerInput, sanitizeLettersOnlyInput } from '@/lib/input-sanitize'
 import {
   convertToBaseUnit,
   inventoryCsv,
@@ -338,7 +339,7 @@ export function InventoryPage() {
                       <input
                         inputMode="decimal"
                         value={opnamePhysical[item.id] ?? ''}
-                        onChange={(e) => setOpnamePhysical((p) => ({ ...p, [item.id]: e.target.value }))}
+                        onChange={(e) => setOpnamePhysical((p) => ({ ...p, [item.id]: sanitizeDecimalInput(e.target.value) }))}
                         className={`${inputClass} mt-1`}
                       />
                     </label>
@@ -401,19 +402,19 @@ export function InventoryPage() {
             </label>
             <label className="block text-sm font-semibold">
               Satuan dasar (pemakaian)
-              <input value={mUnit} onChange={(e) => setMUnit(e.target.value)} placeholder="ml, gram, pcs, roll" className={`${inputClass} mt-1.5`} />
+              <input value={mUnit} onChange={(e) => setMUnit(sanitizeLettersOnlyInput(e.target.value))} placeholder="ml, gram, pcs, roll" className={`${inputClass} mt-1.5`} />
             </label>
             <label className="block text-sm font-semibold">
               Batas minimum
-              <input inputMode="decimal" value={mMin} onChange={(e) => setMMin(e.target.value)} className={`${inputClass} mt-1.5`} />
+              <input inputMode="decimal" value={mMin} onChange={(e) => setMMin(sanitizeDecimalInput(e.target.value))} className={`${inputClass} mt-1.5`} />
             </label>
             <label className="block text-sm font-semibold">
               Satuan beli (opsional)
-              <input value={mPurchaseUnit} onChange={(e) => setMPurchaseUnit(e.target.value)} placeholder="jeriken, karung, pack" className={`${inputClass} mt-1.5`} />
+              <input value={mPurchaseUnit} onChange={(e) => setMPurchaseUnit(sanitizeLettersOnlyInput(e.target.value))} placeholder="jeriken, karung, pack" className={`${inputClass} mt-1.5`} />
             </label>
             <label className="block text-sm font-semibold">
               Isi per satuan beli (opsional)
-              <input inputMode="decimal" value={mFactor} onChange={(e) => setMFactor(e.target.value)} placeholder="misal 5000" className={`${inputClass} mt-1.5`} />
+              <input inputMode="decimal" value={mFactor} onChange={(e) => setMFactor(sanitizeDecimalInput(e.target.value))} placeholder="misal 5000" className={`${inputClass} mt-1.5`} />
             </label>
             <div className="flex gap-2 sm:col-span-3">
               <button type="submit" className={primaryButton}>
@@ -453,7 +454,7 @@ export function InventoryPage() {
               <input
                 inputMode="decimal"
                 value={qty}
-                onChange={(e) => setQty(e.target.value)}
+                onChange={(e) => setQty(sanitizeDecimalInput(e.target.value, { allowNegative: target.mode === 'adjust' }))}
                 className={`${inputClass} mt-1.5`}
               />
             </label>
@@ -464,7 +465,7 @@ export function InventoryPage() {
                   <input
                     inputMode="numeric"
                     value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
+                    onChange={(e) => setAmount(sanitizeIntegerInput(e.target.value))}
                     className={`${inputClass} mt-1.5`}
                   />
                 </label>

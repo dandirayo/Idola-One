@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Card, Hint, inputClass, primaryButton, SectionTitle } from '@/components/ui'
 import { updateEmployeeProfile, updateShop, useStore } from '@/data/store'
 import { useAuth } from '@/lib/auth'
+import { sanitizeLettersOnlyInput, sanitizePhoneInput } from '@/lib/input-sanitize'
 
 /**
  * Profil pengguna. Karyawan mengubah nama dan nomor HP sendiri. Owner mengatur nomor
@@ -59,12 +60,12 @@ export function ProfilePage() {
           {!isOwner && (
             <label className="block text-sm font-semibold">
               Nama
-              <input value={name} onChange={(e) => setName(e.target.value)} className={`${inputClass} mt-1.5`} />
+              <input value={name} onChange={(e) => setName(sanitizeLettersOnlyInput(e.target.value))} className={`${inputClass} mt-1.5`} />
             </label>
           )}
           <label className="block text-sm font-semibold">
             {isOwner ? 'Nomor WhatsApp owner' : 'Nomor HP'}
-            <input inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className={`${inputClass} mt-1.5`} />
+            <input type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(sanitizePhoneInput(e.target.value))} className={`${inputClass} mt-1.5`} />
             {isOwner && <span className="mt-1 block text-xs font-normal text-muted">Draf Laporan Pembayaran dikirim ke nomor ini. Kosong: memakai telepon toko.</span>}
           </label>
           {error && (

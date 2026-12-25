@@ -6,6 +6,7 @@ import { deleteProject, deleteProjectBatch, deleteProjectPayment } from '@/data/
 import { addProjectBatch, addProjectPayment, createProject, projectBilled, projectPaid, setProjectStatus } from '@/data/projects'
 import { useStore, type Project } from '@/data/store'
 import { formatQty, formatRupiah } from '@/lib/format'
+import { sanitizeDecimalInput, sanitizeIntegerInput } from '@/lib/input-sanitize'
 import { paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
 import { progressPercent, type RateType } from '@/lib/projects'
 
@@ -76,11 +77,11 @@ function ProjectDetail({ project }: { project: Project }) {
             <div className="grid grid-cols-2 gap-2">
               <label className="block text-xs font-semibold">
                 Jumlah pcs
-                <input inputMode="numeric" value={pcs} onChange={(e) => setPcs(e.target.value)} className={`${inputClass} mt-1 bg-surface`} />
+                <input inputMode="numeric" value={pcs} onChange={(e) => setPcs(sanitizeIntegerInput(e.target.value))} className={`${inputClass} mt-1 bg-surface`} />
               </label>
               <label className="block text-xs font-semibold">
                 Berat (kg)
-                <input inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} className={`${inputClass} mt-1 bg-surface`} />
+                <input inputMode="decimal" value={kg} onChange={(e) => setKg(sanitizeDecimalInput(e.target.value))} className={`${inputClass} mt-1 bg-surface`} />
               </label>
             </div>
             <button type="submit" className="btn btn-primary btn-sm w-full">
@@ -103,7 +104,7 @@ function ProjectDetail({ project }: { project: Project }) {
             <div className="grid grid-cols-2 gap-2">
               <label className="block text-xs font-semibold">
                 Nominal (Rp)
-                <input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${inputClass} mt-1 bg-surface`} />
+                <input inputMode="numeric" value={amount} onChange={(e) => setAmount(sanitizeIntegerInput(e.target.value))} className={`${inputClass} mt-1 bg-surface`} />
               </label>
               <label className="block text-xs font-semibold">
                 Metode
@@ -275,7 +276,7 @@ export function ProjectsPage() {
             </label>
             <label className="block text-sm font-semibold">
               Target (pcs)
-              <input inputMode="numeric" value={target} onChange={(e) => setTarget(e.target.value)} className={`${inputClass} mt-1.5`} />
+              <input inputMode="numeric" value={target} onChange={(e) => setTarget(sanitizeIntegerInput(e.target.value))} className={`${inputClass} mt-1.5`} />
             </label>
             <label className="block text-sm font-semibold">
               Tarif per
@@ -286,7 +287,7 @@ export function ProjectsPage() {
             </label>
             <label className="block text-sm font-semibold">
               Tarif (Rp)
-              <input inputMode="numeric" value={rate} onChange={(e) => setRate(e.target.value)} className={`${inputClass} mt-1.5`} />
+              <input inputMode="numeric" value={rate} onChange={(e) => setRate(sanitizeIntegerInput(e.target.value))} className={`${inputClass} mt-1.5`} />
             </label>
             <label className="block text-sm font-semibold sm:col-span-2 lg:col-span-3">
               Catatan

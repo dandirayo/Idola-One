@@ -6,6 +6,7 @@ import { Card, inputClass, SectionTitle } from '@/components/ui'
 import { correctPayment, useStore, type Order, type Payment } from '@/data/store'
 import { useAuth } from '@/lib/auth'
 import { formatRupiah } from '@/lib/format'
+import { sanitizeIntegerInput } from '@/lib/input-sanitize'
 import { paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
 
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
@@ -100,7 +101,7 @@ export function PaymentHistory({ order }: { order: Order }) {
                     <input
                       inputMode="numeric"
                       value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
+                      onChange={(e) => setAmount(sanitizeIntegerInput(e.target.value))}
                       className={`${inputClass} mt-1 bg-surface`}
                     />
                   </label>
