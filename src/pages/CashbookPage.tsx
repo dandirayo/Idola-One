@@ -9,7 +9,7 @@ import { addExpense, useStore } from '@/data/store'
 import { balance, choiceLabel, choiceRange, inRangeOrAll, initialPeriod, type CashEntry, summarize } from '@/lib/finance'
 import { PeriodPicker } from '@/components/PeriodPicker'
 import { formatRupiah } from '@/lib/format'
-import { sanitizeIntegerInput } from '@/lib/input-sanitize'
+import { sanitizeDecimalInput, sanitizeIntegerInput } from '@/lib/input-sanitize'
 import { paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
 
 const dateTime = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -37,8 +37,12 @@ export function CashbookPage() {
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState('Operasional')
   const [amount, setAmount] = useState('')
+  const [freelanceKg, setFreelanceKg] = useState('')
+  const [freelanceItems, setFreelanceItems] = useState('')
   const [method, setMethod] = useState<PaymentMethod>('cash')
   const [error, setError] = useState<string | null>(null)
+  const isFreelance =
+    description.toLowerCase().includes('freelance') || category.toLowerCase().includes('freelance')
 
   const entries = useMemo(() => {
     const range = choiceRange(period)
@@ -52,9 +56,15 @@ export function CashbookPage() {
     e.preventDefault()
     setError(null)
     try {
-      addExpense(description, category, Number(amount.replace(/\./g, '').replace(',', '.')), method)
+      const extras: string[] = []
+      if (isFreelance && freelanceKg.trim()) extras.push(`${freelanceKg.trim()} kg`)
+      if (isFreelance && freelanceItems.trim()) extras.push(`${freelanceItems.trim()} item`)
+      const finalDesc = extras.length > 0 ? `${description.trim()} (${extras.join(' · ')})` : description
+      addExpense(finalDesc, category, Number(amount.replace(/\./g, '').replace(',', '.')), method)
       setDescription('')
       setAmount('')
+      setFreelanceKg('')
+      setFreelanceItems('')
       setFormOpen(false)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mencatat pengeluaran.')
@@ -124,6 +134,30 @@ export function CashbookPage() {
               Kategori
               <input value={category} onChange={(e) => setCategory(e.target.value)} className={`${inputClass} mt-1.5`} />
             </label>
+            {isFreelance && (
+              <>
+                <label className="block text-sm font-semibold">
+                  Berapa kg (opsional)
+                  <input
+                    inputMode="decimal"
+                    value={freelanceKg}
+                    onChange={(e) => setFreelanceKg(sanitizeDecimalInput(e.target.value))}
+                    placeholder="Contoh: 12.5"
+                    className={`${inputClass} mt-1.5`}
+                  />
+                </label>
+                <label className="block text-sm font-semibold">
+                  Berapa item (opsional)
+                  <input
+                    inputMode="numeric"
+                    value={freelanceItems}
+                    onChange={(e) => setFreelanceItems(sanitizeIntegerInput(e.target.value))}
+                    placeholder="Contoh: 5"
+                    className={`${inputClass} mt-1.5`}
+                  />
+                </label>
+              </>
+            )}
             <label className="block text-sm font-semibold">
               Nominal (Rp)
               <input

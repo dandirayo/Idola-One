@@ -63,6 +63,8 @@ export interface RequestFields {
   expenseKind?: string
   expenseQty?: string
   plasticSizes?: string[]
+  freelanceKg?: string
+  freelanceItems?: string
   note?: string
 }
 
@@ -107,8 +109,12 @@ export function buildRequestDetail(type: RequestType, f: RequestFields): string 
       const purpose = need(f.purpose, 'Tujuan penggunaan')
       const sizes = (f.plasticSizes ?? []).filter(Boolean)
       const qty = (f.expenseQty ?? '').trim()
+      const kg = (f.freelanceKg ?? '').trim()
+      const items = (f.freelanceItems ?? '').trim()
       const extras: string[] = []
       if (sizes.length > 0) extras.push(`ukuran ${sizes.join(', ')}`)
+      if (kg) extras.push(`${kg} kg`)
+      if (items) extras.push(`${items} item`)
       if (qty) extras.push(`Qty: ${qty}`)
       main = `${need(f.expenseKind, 'Jenis biaya')}: ${purpose}${extras.length > 0 ? ` (${extras.join(' · ')})` : ''}`
       break

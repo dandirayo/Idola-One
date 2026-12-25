@@ -204,18 +204,21 @@ export function RequestNewPage() {
             </div>
           )}
 
-          {type === 'expense' && (
+          {type === 'expense' && (() => {
+            const isPlastic = (f.purpose ?? '').toLowerCase().includes('plastik')
+            const isFreelance = (f.purpose ?? '').toLowerCase().includes('freelance')
+            return (
             <div className="grid gap-3">
               <div>
                 <p className="text-xs font-semibold text-muted">Ketuk untuk pilih cepat</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {[
-                    { label: 'Gas LPG', purpose: 'Beli Gas LPG', isPlastic: false },
-                    { label: 'Plastik', purpose: 'Beli Plastik Kemasan', isPlastic: true },
-                    { label: 'Deterjen / Parfum', purpose: 'Beli Deterjen / Parfum', isPlastic: false },
-                    { label: 'Freelance', purpose: 'Bayar Freelance', isPlastic: false },
-                    { label: 'Listrik / Air', purpose: 'Bayar Listrik / Air', isPlastic: false },
-                    { label: 'Bensin / Parkir', purpose: 'Bensin / Parkir Operasional', isPlastic: false },
+                    { label: 'Gas LPG', purpose: 'Beli Gas LPG', kind: 'other' },
+                    { label: 'Plastik', purpose: 'Beli Plastik Kemasan', kind: 'plastic' },
+                    { label: 'Deterjen / Parfum', purpose: 'Beli Deterjen / Parfum', kind: 'other' },
+                    { label: 'Freelance', purpose: 'Bayar Freelance', kind: 'freelance' },
+                    { label: 'Listrik / Air', purpose: 'Bayar Listrik / Air', kind: 'other' },
+                    { label: 'Bensin / Parkir', purpose: 'Bensin / Parkir Operasional', kind: 'other' },
                   ].map((preset) => (
                     <button
                       key={preset.label}
@@ -223,7 +226,10 @@ export function RequestNewPage() {
                       onClick={() =>
                         set({
                           purpose: preset.purpose,
-                          plasticSizes: preset.isPlastic ? (f.plasticSizes ?? []) : [],
+                          plasticSizes: preset.kind === 'plastic' ? (f.plasticSizes ?? []) : [],
+                          freelanceKg: preset.kind === 'freelance' ? (f.freelanceKg ?? '') : '',
+                          freelanceItems: preset.kind === 'freelance' ? (f.freelanceItems ?? '') : '',
+                          expenseQty: preset.kind === 'freelance' ? '' : (f.expenseQty ?? ''),
                         })
                       }
                       className="btn btn-outline btn-sm"
@@ -234,7 +240,7 @@ export function RequestNewPage() {
                 </div>
               </div>
 
-              {(f.purpose ?? '').toLowerCase().includes('plastik') && (
+              {isPlastic && (
                 <div>
                   <p className="text-xs font-semibold text-muted">Ukuran plastik (opsional, bisa pilih beberapa)</p>
                   <div className="mt-2 flex flex-wrap gap-2">
@@ -262,6 +268,31 @@ export function RequestNewPage() {
                 </div>
               )}
 
+              {isFreelance && (
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block text-sm font-semibold">
+                    Berapa kg (opsional)
+                    <input
+                      inputMode="decimal"
+                      value={f.freelanceKg ?? ''}
+                      onChange={(e) => set({ freelanceKg: sanitizeDecimalInput(e.target.value) })}
+                      placeholder="Contoh: 12.5"
+                      className={`${inputClass} mt-1.5`}
+                    />
+                  </label>
+                  <label className="block text-sm font-semibold">
+                    Berapa item (opsional)
+                    <input
+                      inputMode="numeric"
+                      value={f.freelanceItems ?? ''}
+                      onChange={(e) => set({ freelanceItems: sanitizeIntegerInput(e.target.value) })}
+                      placeholder="Contoh: 5"
+                      className={`${inputClass} mt-1.5`}
+                    />
+                  </label>
+                </div>
+              )}
+
               {!quickExpenseMode && (
                 <label className="block text-sm font-semibold">
                   Jenis biaya
@@ -273,24 +304,27 @@ export function RequestNewPage() {
                 </label>
               )}
               <label className="block text-sm font-semibold">
-                {quickExpenseMode ? 'Untuk beli apa?' : 'Tujuan penggunaan'}
-                <textarea value={f.purpose ?? ''} onChange={(e) => set({ purpose: e.target.value })} rows={2} placeholder="Contoh: Beli Gas LPG / Plastik kemasan" className="field field-area mt-1.5" />
+                {quickExpenseMode ? (isFreelance ? 'Nama / keterangan freelance' : 'Untuk beli apa?') : 'Tujuan penggunaan'}
+                <textarea value={f.purpose ?? ''} onChange={(e) => set({ purpose: e.target.value })} rows={2} placeholder={isFreelance ? 'Contoh: Bayar Freelance - Rina' : 'Contoh: Beli Gas LPG / Plastik kemasan'} className="field field-area mt-1.5" />
               </label>
-              <label className="block text-sm font-semibold">
-                Quantity (opsional)
-                <input
-                  inputMode="decimal"
-                  value={f.expenseQty ?? ''}
-                  onChange={(e) => set({ expenseQty: sanitizeDecimalInput(e.target.value) })}
-                  placeholder="Contoh: 2 (hanya acuan beli berapa)"
-                  className={`${inputClass} mt-1.5`}
-                />
-              </label>
+              {!isFreelance && (
+                <label className="block text-sm font-semibold">
+                  Quantity (opsional)
+                  <input
+                    inputMode="decimal"
+                    value={f.expenseQty ?? ''}
+                    onChange={(e) => set({ expenseQty: sanitizeDecimalInput(e.target.value) })}
+                    placeholder="Contoh: 2 (hanya acuan beli berapa)"
+                    className={`${inputClass} mt-1.5`}
+                  />
+                </label>
+              )}
               {!quickExpenseMode && (
                 <p className="text-xs text-muted">Untuk biaya yang perlu persetujuan. Jangan ajukan ulang biaya yang sudah dicatat atau diganti.</p>
               )}
             </div>
-          )}
+            )
+          })()}
 
           {!quickExpenseMode && !quickOvertimeMode && (
             <label className="block text-sm font-semibold">
