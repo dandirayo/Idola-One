@@ -19,14 +19,19 @@ export function MyRequestsPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold sm:text-3xl">Pengajuan Saya</h1>
-        <Link to="/requests/new" className="btn btn-accent">
-          <Plus className="size-4" aria-hidden />
-          Buat Pengajuan
-        </Link>
+        <h1 className="text-2xl font-bold sm:text-3xl">Pengeluaran &amp; Pengajuan</h1>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/requests/new?type=expense" className="btn btn-accent">
+            <Plus className="size-4" aria-hidden />
+            Catat Pengeluaran
+          </Link>
+          <Link to="/requests/new?type=cash_advance" className="btn btn-outline">
+            Kasbon / Stok
+          </Link>
+        </div>
       </div>
 
-      <Hint>Hanya owner yang dapat menyetujui atau menolak.</Hint>
+      <Hint>Catat pembelian gas, plastik, atau ajukan kasbon. Owner akan langsung menerima notifikasi.</Hint>
 
       {mine.length === 0 ? (
         <Card>

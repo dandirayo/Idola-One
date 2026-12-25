@@ -113,16 +113,12 @@ const laundryOwnerNav: NavEntry[] = [
 ]
 
 const laundryEmployeeNav: NavEntry[] = [
-  { to: '/dashboard', label: 'Beranda', group: 'Ringkasan' },
-  { to: '/orders', label: 'Pesanan', group: 'Pekerjaan' },
-  { to: '/orders/me', label: 'Pesanan Saya', group: 'Saya' },
-  { to: '/customers', label: 'Pelanggan', group: 'Pekerjaan' },
-  { to: '/services', label: 'Layanan & Harga', group: 'Pekerjaan' },
-  { to: '/inventory', label: 'Stok', group: 'Pekerjaan' },
+  { to: '/dashboard', label: 'Beranda', group: 'Harian' },
+  { to: '/orders', label: 'Pesanan', group: 'Harian' },
+  { to: '/customers', label: 'Pelanggan', group: 'Harian' },
   { to: '/attendance/me', label: 'Absensi', group: 'Saya' },
-  { to: '/shifts/me', label: 'Jadwal Saya', group: 'Saya' },
-  { to: '/requests/me', label: 'Pengajuan Saya', group: 'Saya' },
-  { to: '/reports/payments', label: 'Laporan Pembayaran', group: 'Saya' },
+  { to: '/shifts/me', label: 'Jadwal & Lembur', group: 'Saya' },
+  { to: '/requests/me', label: 'Pengeluaran & Kasbon', group: 'Saya' },
 ]
 
 const beverageNav: NavEntry[] = [
@@ -169,7 +165,7 @@ export function bottomNavFor(role: Role, kind: BusinessKind): BottomNavEntry[] {
             { to: '/dashboard', label: 'Beranda' },
             { to: '/attendance/me', label: 'Absensi' },
             { to: '/orders', label: 'Pesanan' },
-            { to: '/requests/me', label: 'Pengajuan' },
+            { to: '/requests/me', label: 'Pengeluaran' },
           ]
   return entries.filter((e) => canOpen(e.to, role, kind))
 }

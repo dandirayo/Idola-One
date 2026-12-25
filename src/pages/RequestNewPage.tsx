@@ -55,6 +55,15 @@ export function RequestNewPage() {
   const [error, setError] = useState<string | null>(null)
 
   const backTo = isShiftGroup && isEmployee ? '/shifts/me' : isEmployee ? '/requests/me' : '/requests/review'
+  const quickExpenseMode = isEmployee && rawParamType === 'expense' && type === 'expense'
+  const quickOvertimeMode = isEmployee && rawParamType === 'overtime' && type === 'overtime'
+  const pageTitle = quickExpenseMode
+    ? 'Catat Pengeluaran'
+    : quickOvertimeMode
+      ? 'Ajukan Lembur'
+      : isShiftGroup
+        ? 'Pengajuan Jadwal & Shift'
+        : 'Buat Pengajuan'
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -74,9 +83,7 @@ export function RequestNewPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold sm:text-3xl">
-          {isShiftGroup ? 'Pengajuan Shift & Waktu Kerja' : 'Buat Pengajuan'}
-        </h1>
+        <h1 className="text-2xl font-bold sm:text-3xl">{pageTitle}</h1>
         <Link to={backTo} className="text-sm font-semibold text-muted hover:text-ink">
           Batal
         </Link>
@@ -84,26 +91,29 @@ export function RequestNewPage() {
 
       <Card className="max-w-2xl">
         <form onSubmit={submit} noValidate className="space-y-4">
-          <label className="block text-sm font-semibold">
-            Jenis pengajuan
-            <select value={type} onChange={(e) => setType(e.target.value as RequestType)} className={`${inputClass} mt-1.5`}>
-              {availableTypes.map((t) => (
-                <option key={t} value={t}>
-                  {requestTypeLabel[t]}
-                </option>
-              ))}
-            </select>
-          </label>
+          {!quickExpenseMode && !quickOvertimeMode && (
+            <label className="block text-sm font-semibold">
+              Jenis pengajuan
+              <select value={type} onChange={(e) => setType(e.target.value as RequestType)} className={`${inputClass} mt-1.5`}>
+                {availableTypes.map((t) => (
+                  <option key={t} value={t}>
+                    {requestTypeLabel[t]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
-          <label className="block text-sm font-semibold">
-            Nama pengaju
-            <input
-              value={requester}
-              onChange={(e) => setRequester(sanitizeLettersOnlyInput(e.target.value))}
-              readOnly={isEmployee}
-              className={`${inputClass} mt-1.5 ${isEmployee ? 'opacity-70' : ''}`}
-            />
-          </label>
+          {!isEmployee && (
+            <label className="block text-sm font-semibold">
+              Nama pengaju
+              <input
+                value={requester}
+                onChange={(e) => setRequester(sanitizeLettersOnlyInput(e.target.value))}
+                className={`${inputClass} mt-1.5`}
+              />
+            </label>
+          )}
 
           {type === 'stock' && (
             <div className="grid gap-3 sm:grid-cols-3">
@@ -196,7 +206,7 @@ export function RequestNewPage() {
           {type === 'expense' && (
             <div className="grid gap-3">
               <div>
-                <p className="text-xs font-semibold text-muted">Pilih cepat pengeluaran rutin</p>
+                <p className="text-xs font-semibold text-muted">Ketuk untuk pilih cepat</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {[
                     { label: 'Gas LPG', purpose: 'Beli Gas LPG' },
@@ -216,32 +226,38 @@ export function RequestNewPage() {
                   ))}
                 </div>
               </div>
+              {!quickExpenseMode && (
+                <label className="block text-sm font-semibold">
+                  Jenis biaya
+                  <select value={f.expenseKind} onChange={(e) => set({ expenseKind: e.target.value })} className={`${inputClass} mt-1.5`}>
+                    {expenseKinds.map((t) => (
+                      <option key={t}>{t}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label className="block text-sm font-semibold">
-                Jenis biaya
-                <select value={f.expenseKind} onChange={(e) => set({ expenseKind: e.target.value })} className={`${inputClass} mt-1.5`}>
-                  {expenseKinds.map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="block text-sm font-semibold">
-                Tujuan penggunaan
+                {quickExpenseMode ? 'Untuk beli apa?' : 'Tujuan penggunaan'}
                 <textarea value={f.purpose ?? ''} onChange={(e) => set({ purpose: e.target.value })} rows={2} placeholder="Contoh: Beli Gas LPG / Plastik kemasan" className="field field-area mt-1.5" />
               </label>
-              <p className="text-xs text-muted">Untuk biaya yang perlu persetujuan. Jangan ajukan ulang biaya yang sudah dicatat atau diganti.</p>
+              {!quickExpenseMode && (
+                <p className="text-xs text-muted">Untuk biaya yang perlu persetujuan. Jangan ajukan ulang biaya yang sudah dicatat atau diganti.</p>
+              )}
             </div>
           )}
 
-          <label className="block text-sm font-semibold">
-            {structured ? 'Catatan tambahan (opsional)' : 'Detail'}
-            <textarea
-              value={detail}
-              onChange={(e) => setDetail(e.target.value)}
-              rows={3}
-              placeholder={placeholders[type]}
-              className="field field-area mt-1.5"
-            />
-          </label>
+          {!quickExpenseMode && !quickOvertimeMode && (
+            <label className="block text-sm font-semibold">
+              {structured ? 'Catatan tambahan (opsional)' : 'Detail'}
+              <textarea
+                value={detail}
+                onChange={(e) => setDetail(e.target.value)}
+                rows={3}
+                placeholder={placeholders[type]}
+                className="field field-area mt-1.5"
+              />
+            </label>
+          )}
 
           {type === 'forgot_attendance' && (
             <div className="grid gap-3 sm:grid-cols-3">
@@ -263,7 +279,7 @@ export function RequestNewPage() {
           {isMoneyRequest(type) && (
             <label className="block text-sm font-semibold">
               Nominal (Rp)
-              <input inputMode="numeric" value={amount} onChange={(e) => setAmount(sanitizeIntegerInput(e.target.value))} className={`${inputClass} mt-1.5`} />
+              <input inputMode="numeric" value={amount} onChange={(e) => setAmount(sanitizeIntegerInput(e.target.value))} placeholder="Contoh: 25000" className={`${inputClass} mt-1.5`} />
             </label>
           )}
 
@@ -272,8 +288,8 @@ export function RequestNewPage() {
               {error}
             </p>
           )}
-          <button type="submit" className={primaryButton}>
-            Kirim Pengajuan
+          <button type="submit" className={`${primaryButton} w-full sm:w-auto`}>
+            {quickExpenseMode ? 'Simpan Pengeluaran' : quickOvertimeMode ? 'Kirim Lembur' : 'Kirim Pengajuan'}
           </button>
         </form>
       </Card>
