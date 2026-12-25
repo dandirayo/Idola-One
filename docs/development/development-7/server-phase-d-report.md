@@ -31,7 +31,7 @@ related_documents:
 |---|---|---|---|
 | **D1** | Final Staging & UAT Verification | **APPROVED (DONE — Evidence Verified)** | Commit `b47710c`, Backend API test `4/4 PASS`, UAT & Printer fisik masih pending Owner |
 | **D2** | Data Source Mapping & Backup Preparation | **APPROVED (DONE)** | Source of Truth, 35-tabel `LaundryApp` terpetakan, bug `RECONCILE`/`VERIFY` & guard `backup-local.mjs` diperbaiki, synthetic rehearsal `0` selisih |
-| **D3** | Production Read-Only Data Audit | **PENDING** | Menunggu persetujuan eksplisit Owner (Approval Gate D1) |
+| **D3** | Production Read-Only Data Audit | **PARTIALLY COMPLETED (PENDING READ-ONLY ACCESS)** | 17 modular SQL audit scripts (`migration/sql/d3/01..17`), static safety & API tests `8/8 PASS`, laporan D3 di `server-phase-d3-audit-report.md`; menunggu akses read-only DB & storage production |
 | **D4** | Production Backup Execution | **PENDING** | Menunggu D3 selesai & persetujuan D4 |
 | **D5** | Isolated Restore Verification | **PENDING** | Menunggu D4 selesai & persetujuan D5 |
 | **D6** | Full Migration Rehearsal | **PENDING** | Menunggu D5 terverifikasi & persetujuan D6 |

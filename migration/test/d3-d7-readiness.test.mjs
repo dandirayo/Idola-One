@@ -28,6 +28,28 @@ test('D3 SQL Audit Pack bersifat 100% read-only & bebas operasi destruktif', () 
   }
 })
 
+test('D3 Modular SQL Suite (01–17) lengkap, 100% read-only, pakai timeout & bebas SELECT * / auth.users', () => {
+  const d3Dir = path.join(REPO_ROOT, 'migration/sql/d3')
+  const files = fs.readdirSync(d3Dir).filter((f) => f.endsWith('.sql')).sort()
+  assert.equal(files.length, 17, 'Harus terdapat 17 script SQL audit D3 (01..17)')
+  const forbidden = [
+    'INSERT ', 'UPDATE ', 'DELETE ', 'MERGE ', 'TRUNCATE ', 'DROP ', 'ALTER ',
+    'CREATE ', 'GRANT ', 'REVOKE ', 'VACUUM ', 'SELECT *', 'AUTH.USERS', 'PASSWORD_HASH',
+  ]
+  for (const file of files) {
+    const raw = fs.readFileSync(path.join(d3Dir, file), 'utf8')
+    const noComments = raw.replace(/--.*$/gm, '')
+    const upper = noComments.toUpperCase()
+    assert.match(raw, /BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;/i, `${file} wajib REPEATABLE READ READ ONLY`)
+    assert.match(raw, /SET LOCAL statement_timeout/i, `${file} wajib set statement_timeout`)
+    assert.match(raw, /SET LOCAL lock_timeout/i, `${file} wajib set lock_timeout`)
+    assert.match(raw, /ROLLBACK;/i, `${file} wajib diakhiri ROLLBACK`)
+    for (const kw of forbidden) {
+      assert.equal(upper.includes(kw), false, `${file} tidak boleh memuat: ${kw}`)
+    }
+  }
+})
+
 test('SQL Adapter memetakan schema asli LaundryApp & mendeteksi mismatch paid_amount/photo_path', () => {
   const { dataset, adapterWarnings } = adaptLaundryAppTables({
     shops: [{ id: 'shop-1', name: 'Idola Laundry Utama' }],
