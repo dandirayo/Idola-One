@@ -32,3 +32,4 @@
 | [`final-report-7a-7c.md`](./final-report-7a-7c.md) | Laporan Akhir Development 7A–7C (Bagian A–N), Checklist DoD & Approval Gate 1 |
 | [`server-phase-d-report.md`](./server-phase-d-report.md) | Laporan Server Phase D1–D2 (Staging/UAT, Source of Truth 35 tabel, Perbaikan Tooling, Synthetic Drill & Rencana D3–D7) |
 | [`server-phase-d3-audit-report.md`](./server-phase-d3-audit-report.md) | Laporan Server Phase D3 (Production Read-Only Data Audit — Status C: Pending Read-Only Access, Schema Inventory 35 Tabel, Issue Register & 17 Modular SQL Audit Scripts) |
+| [`not-yet.md`](./not-yet.md) | Daftar lengkap seluruh item yang belum selesai (D3 live, UAT & printer fisik, gap skema/keamanan, provisioning VPS, D4–D7, E–G, post-release & git push) |
