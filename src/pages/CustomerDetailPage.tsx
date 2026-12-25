@@ -1,11 +1,12 @@
 import { ArrowLeft, MessageCircle, Star } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Card, orderStatusTone, paymentTone, SectionTitle, StatusChip } from '@/components/ui'
 import { useStore } from '@/data/store'
 import { formatRupiah } from '@/lib/format'
 import { orderStatusLabel, paymentStatus, paymentStatusLabel } from '@/lib/orders'
 import { customerPoints, POINT_STEP } from '@/lib/points'
-import { whatsappUrl } from '@/lib/reports'
+import { getPreferredWhatsappApp, setPreferredWhatsappApp, whatsappAppUrl, type WhatsappApp } from '@/lib/reports'
 
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -13,6 +14,11 @@ export function CustomerDetailPage() {
   const { customerId } = useParams()
   const customer = useStore((s) => s.customers).find((c) => c.id === customerId)
   const allOrders = useStore((s) => s.orders)
+  const [waApp, setWaApp] = useState<WhatsappApp>(() => getPreferredWhatsappApp())
+  const pickWaApp = (next: WhatsappApp) => {
+    setWaApp(next)
+    setPreferredWhatsappApp(next)
+  }
 
   if (!customer) {
     return (
@@ -42,15 +48,37 @@ export function CustomerDetailPage() {
           <h1 className="text-2xl font-bold sm:text-3xl">{customer.name}</h1>
           <p className="mt-1 text-sm text-muted">{customer.phone}</p>
         </div>
-        <a
-          href={whatsappUrl(customer.phone, `Halo ${customer.name}, `)}
-          target="_blank"
-          rel="noreferrer"
-          className="btn btn-accent"
-        >
-          <MessageCircle className="size-4" aria-hidden />
-          WhatsApp
-        </a>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-full bg-surface p-0.5 text-xs font-semibold shadow-card" role="group" aria-label="Pilih aplikasi WhatsApp">
+            {(
+              [
+                ['business', 'WA Business'],
+                ['regular', 'WA Biasa'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={waApp === value}
+                onClick={() => pickWaApp(value)}
+                className={`rounded-full px-2.5 py-1 transition-colors ${
+                  waApp === value ? 'bg-sidebar text-white' : 'text-muted hover:text-ink'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <a
+            href={whatsappAppUrl(customer.phone, `Halo ${customer.name}, `, waApp)}
+            target="_blank"
+            rel="noreferrer"
+            className="btn btn-accent"
+          >
+            <MessageCircle className="size-4" aria-hidden />
+            {waApp === 'business' ? 'WA Business' : 'WhatsApp'}
+          </a>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">

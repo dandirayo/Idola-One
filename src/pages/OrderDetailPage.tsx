@@ -9,7 +9,7 @@ import { PaymentHistory } from '@/components/PaymentHistory'
 import { PrintDialog } from '@/components/PrintDialog'
 import { buildLaundryAppPreviewLines, encodeDocumentEscPos } from '@/lib/escpos'
 import { loadPrinterConfig } from '@/lib/printer'
-import { whatsappUrl } from '@/lib/reports'
+import { getPreferredWhatsappApp, setPreferredWhatsappApp, whatsappAppUrl, type WhatsappApp } from '@/lib/reports'
 import { buildDocument, docKindLabel, type DocKind } from '@/lib/receipt'
 import { Card, inputClass, orderStatusTone, paymentTone, primaryButton, SectionTitle, StatusChip } from '@/components/ui'
 import { addPayment, setOrderStatus, useStore } from '@/data/store'
@@ -19,6 +19,7 @@ import { sanitizeIntegerInput } from '@/lib/input-sanitize'
 import {
   lineAmount,
   nextStatuses,
+  orderProgressMessage,
   orderStatusLabel,
   paymentMethodLabel,
   paymentStatus,
@@ -69,6 +70,11 @@ export function OrderDetailPage() {
   const [statusError, setStatusError] = useState<string | null>(null)
   const [paySubmitting, setPaySubmitting] = useState(false)
   const paySubmittingRef = useRef(false)
+  const [waApp, setWaApp] = useState<WhatsappApp>(() => getPreferredWhatsappApp())
+  const pickWaApp = (next: WhatsappApp) => {
+    setWaApp(next)
+    setPreferredWhatsappApp(next)
+  }
 
   if (!order) {
     return (
@@ -85,7 +91,14 @@ export function OrderDetailPage() {
   }
 
   const remaining = order.total - order.paid
-  const waOrder = { customer: order.customerName, number: order.number, total: order.total, remaining }
+  const waOrder = {
+    customer: order.customerName,
+    number: order.number,
+    total: order.total,
+    remaining,
+    items: order.items,
+    note: order.note,
+  }
   const pay = paymentStatus(order.total, order.paid)
   const transitions = nextStatuses(order.status)
 
@@ -385,34 +398,77 @@ export function OrderDetailPage() {
                 {statusError}
               </p>
             )}
-            {order.status === 'ready' && (
-              <a
-                href={whatsappUrl(order.customerPhone, readyPickupMessage(waOrder, shop.name, formatRupiah))}
-                target="_blank"
-                rel="noreferrer"
-                className="btn btn-accent mt-2 w-full"
-              >
-                <MessageCircle className="size-4" aria-hidden />
-                Kabari via WhatsApp
-              </a>
-            )}
-            {order.status === 'picked_up' && remaining > 0 && (
-              <div className="mt-2 space-y-2">
-                <p className="text-xs font-semibold text-muted">Minta pelunasan lewat WhatsApp</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {['Transfer', 'QRIS'].map((m) => (
-                    <a
-                      key={m}
-                      href={whatsappUrl(order.customerPhone, paymentRequestMessage(waOrder, m, formatRupiah))}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="btn btn-accent"
-                    >
-                      <MessageCircle className="size-4" aria-hidden />
-                      {m}
-                    </a>
-                  ))}
+            {order.status !== 'cancelled' && (
+              <div className="mt-3 space-y-2 border-t border-line pt-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-muted">Aplikasi WhatsApp</span>
+                  <div className="inline-flex rounded-full bg-canvas p-0.5 text-xs font-semibold" role="group" aria-label="Pilih aplikasi WhatsApp">
+                    {(
+                      [
+                        ['business', 'WA Business'],
+                        ['regular', 'WA Biasa'],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={waApp === value}
+                        onClick={() => pickWaApp(value)}
+                        className={`rounded-full px-2.5 py-1 transition-colors ${
+                          waApp === value ? 'bg-sidebar text-white' : 'text-muted hover:text-ink'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
+
+                {order.status === 'ready' ? (
+                  <a
+                    href={whatsappAppUrl(order.customerPhone, readyPickupMessage(waOrder, shop.name, formatRupiah), waApp)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-accent w-full"
+                  >
+                    <MessageCircle className="size-4" aria-hidden />
+                    Kabari via {waApp === 'business' ? 'WA Business' : 'WhatsApp'}
+                  </a>
+                ) : (order.status === 'received' || order.status === 'processing') ? (
+                  <a
+                    href={whatsappAppUrl(
+                      order.customerPhone,
+                      orderProgressMessage(waOrder, shop.name, orderStatusLabel[order.status], formatRupiah),
+                      waApp,
+                    )}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-accent w-full"
+                  >
+                    <MessageCircle className="size-4" aria-hidden />
+                    Kabari via {waApp === 'business' ? 'WA Business' : 'WhatsApp'}
+                  </a>
+                ) : null}
+
+                {order.status === 'picked_up' && remaining > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold text-muted">Minta pelunasan lewat {waApp === 'business' ? 'WA Business' : 'WhatsApp'}</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {['Transfer', 'QRIS'].map((m) => (
+                        <a
+                          key={m}
+                          href={whatsappAppUrl(order.customerPhone, paymentRequestMessage(waOrder, m, formatRupiah), waApp)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn btn-accent"
+                        >
+                          <MessageCircle className="size-4" aria-hidden />
+                          {m}
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
             {session?.role === 'owner' && (

@@ -214,9 +214,53 @@ export function paymentReportMessage(report: PaymentReport, periodLabel: string,
   return lines.join('\n')
 }
 
-/** Tautan WhatsApp. Bila nomor penerima tidak ada atau terlalu pendek, pengguna memilih chat sendiri. */
+export type WhatsappApp = 'business' | 'regular'
+
+const WA_APP_KEY = 'idola_one_wa_app'
+
+/** Preferensi aplikasi WhatsApp tersimpan di browser. Default: WhatsApp Business. */
+export function getPreferredWhatsappApp(): WhatsappApp {
+  try {
+    return localStorage.getItem(WA_APP_KEY) === 'regular' ? 'regular' : 'business'
+  } catch {
+    return 'business'
+  }
+}
+
+export function setPreferredWhatsappApp(app: WhatsappApp) {
+  try {
+    localStorage.setItem(WA_APP_KEY, app)
+  } catch {
+    // Abaikan jika storage tidak tersedia
+  }
+}
+
+/** Tautan WhatsApp standar (wa.me). Bila nomor penerima tidak ada atau terlalu pendek, pengguna memilih chat sendiri. */
 export function whatsappUrl(phone: string, text: string): string {
   const digits = phone.replace(/\D/g, '')
   const target = digits.length >= 9 ? normalizePhone(digits) : ''
   return `https://wa.me/${target}?text=${encodeURIComponent(text)}`
+}
+
+/**
+ * Tautan WhatsApp dengan pilihan aplikasi: WhatsApp Business (default) atau WhatsApp biasa.
+ * Di Android menggunakan intent:// dengan package com.whatsapp.w4b / com.whatsapp + fallback otomatis ke wa.me.
+ */
+export function whatsappAppUrl(
+  phone: string,
+  text: string,
+  app: WhatsappApp = 'business',
+  userAgent?: string,
+): string {
+  const webFallback = whatsappUrl(phone, text)
+  const ua = userAgent ?? (typeof navigator !== 'undefined' ? navigator.userAgent : '')
+  if (!/android/i.test(ua)) return webFallback
+
+  const digits = phone.replace(/\D/g, '')
+  const target = digits.length >= 9 ? normalizePhone(digits) : ''
+  const pkg = app === 'business' ? 'com.whatsapp.w4b' : 'com.whatsapp'
+  const query = target
+    ? `phone=${target}&text=${encodeURIComponent(text)}`
+    : `text=${encodeURIComponent(text)}`
+  return `intent://send?${query}#Intent;scheme=whatsapp;package=${pkg};S.browser_fallback_url=${encodeURIComponent(webFallback)};end`
 }

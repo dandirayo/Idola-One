@@ -138,36 +138,67 @@ export function orderSpeed(items: { name: string }[]): Speed {
   return speeds.includes('kilat') ? 'kilat' : speeds.includes('express') ? 'express' : 'reguler'
 }
 
+export interface WhatsappOrderItem {
+  name: string
+  qty: number
+  unit: string
+  price: number
+}
+
 export interface WhatsappOrder {
   customer: string
   number: string
   total: number
   remaining: number
+  items?: WhatsappOrderItem[]
+  note?: string
 }
 
-/** Pesan "siap diambil", teks sama dengan aplikasi Android. */
+function formatWhatsappOrderDetails(o: WhatsappOrder, rupiah: (n: number) => string): string {
+  const parts: string[] = []
+  if (o.items && o.items.length > 0) {
+    const lines = o.items.map((it) => {
+      const sub = Math.round(it.qty * it.price)
+      return `- ${it.name} (${it.qty} ${it.unit} x ${rupiah(it.price)}) = ${rupiah(sub)}`
+    })
+    parts.push(`Rincian:\n${lines.join('\n')}`)
+  }
+  const cleanNote = o.note?.trim()
+  if (cleanNote) {
+    parts.push(`Catatan: ${cleanNote}`)
+  }
+  return parts.length > 0 ? `${parts.join('\n\n')}\n\n` : ''
+}
+
+/** Pesan "siap diambil" beserta rincian harga item & catatan bila ada. */
 export function readyPickupMessage(o: WhatsappOrder, shopName: string, rupiah: (n: number) => string): string {
   const remainingText = o.remaining <= 0 ? 'Sudah lunas' : `Sisa pembayaran ${rupiah(o.remaining)}`
+  const details = formatWhatsappOrderDetails(o, rupiah)
   return (
-    `Halo ${o.customer}, pesanan ${o.number} sudah selesai dan siap diambil di ${shopName}.
-
-` +
-    `Total: ${rupiah(o.total)}
-${remainingText}
-
-Terima kasih.`
+    `Halo ${o.customer}, pesanan ${o.number} sudah selesai dan siap diambil di ${shopName}.\n\n` +
+    details +
+    `Total: ${rupiah(o.total)}\n${remainingText}\n\nTerima kasih.`
   )
 }
 
-/** Permintaan bayar sisa lewat Transfer atau QRIS setelah barang diambil, teks sama dengan aplikasi Android. */
-export function paymentRequestMessage(o: WhatsappOrder, method: string, rupiah: (n: number) => string): string {
+/** Pesan informasi/konfirmasi pesanan saat masih diproses (beserta rincian harga & catatan). */
+export function orderProgressMessage(o: WhatsappOrder, shopName: string, statusLabel: string, rupiah: (n: number) => string): string {
+  const remainingText = o.remaining <= 0 ? 'Sudah lunas' : `Sisa pembayaran ${rupiah(o.remaining)}`
+  const details = formatWhatsappOrderDetails(o, rupiah)
   return (
-    `Halo ${o.customer}, pesanan ${o.number} sudah diambil dengan sisa pembayaran ${rupiah(o.remaining)}.
+    `Halo ${o.customer}, info pesanan ${o.number} di ${shopName} (Status: ${statusLabel}).\n\n` +
+    details +
+    `Total: ${rupiah(o.total)}\n${remainingText}\n\nTerima kasih.`
+  )
+}
 
-` +
-    `Silakan lakukan pembayaran melalui ${method}. Setelah membayar, mohon kirim bukti pembayaran melalui WhatsApp ini.
-
-` +
+/** Permintaan bayar sisa lewat Transfer atau QRIS setelah barang diambil, beserta rincian & catatan bila ada. */
+export function paymentRequestMessage(o: WhatsappOrder, method: string, rupiah: (n: number) => string): string {
+  const details = formatWhatsappOrderDetails(o, rupiah)
+  return (
+    `Halo ${o.customer}, pesanan ${o.number} sudah diambil dengan sisa pembayaran ${rupiah(o.remaining)}.\n\n` +
+    details +
+    `Silakan lakukan pembayaran melalui ${method}. Setelah membayar, mohon kirim bukti pembayaran melalui WhatsApp ini.\n\n` +
     'Terima kasih.'
   )
 }

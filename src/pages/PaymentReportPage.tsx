@@ -6,7 +6,14 @@ import { useStore } from '@/data/store'
 import { periodLabel, periodRange, type Period } from '@/lib/finance'
 import { formatRupiah } from '@/lib/format'
 import { paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
-import { paymentReport, paymentReportMessage, whatsappUrl } from '@/lib/reports'
+import {
+  getPreferredWhatsappApp,
+  paymentReport,
+  paymentReportMessage,
+  setPreferredWhatsappApp,
+  whatsappAppUrl,
+  type WhatsappApp,
+} from '@/lib/reports'
 import { useAuth } from '@/lib/auth'
 
 const periods: Period[] = ['today', 'yesterday', 'week', 'month']
@@ -22,6 +29,11 @@ export function PaymentReportPage() {
 
   const message = paymentReportMessage(report, periodLabel[period], session?.name ?? 'Karyawan')
   const [draft, setDraft] = useState<string | null>(null)
+  const [waApp, setWaApp] = useState<WhatsappApp>(() => getPreferredWhatsappApp())
+  const pickWaApp = (next: WhatsappApp) => {
+    setWaApp(next)
+    setPreferredWhatsappApp(next)
+  }
   const text = draft ?? message
 
   return (
@@ -91,14 +103,37 @@ export function PaymentReportPage() {
               className={`${inputClass} field-area mt-1.5 font-mono text-xs`}
             />
           </label>
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-muted">Aplikasi WhatsApp</span>
+            <div className="inline-flex rounded-full bg-canvas p-0.5 text-xs font-semibold" role="group" aria-label="Pilih aplikasi WhatsApp">
+              {(
+                [
+                  ['business', 'WA Business'],
+                  ['regular', 'WA Biasa'],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={waApp === value}
+                  onClick={() => pickWaApp(value)}
+                  className={`rounded-full px-2.5 py-1 transition-colors ${
+                    waApp === value ? 'bg-sidebar text-white' : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           <a
-            href={whatsappUrl(shop.ownerPhone || shop.phone, text)}
+            href={whatsappAppUrl(shop.ownerPhone || shop.phone, text, waApp)}
             target="_blank"
             rel="noreferrer"
             className="btn btn-accent mt-3 w-full"
           >
             <MessageCircle className="size-4" aria-hidden />
-            Buka WhatsApp
+            Buka {waApp === 'business' ? 'WA Business' : 'WhatsApp'}
           </a>
           <p className="mt-2 text-xs text-muted">
             WhatsApp dibuka untuk diperiksa dan dikirim sendiri. Nomor tujuan memakai telepon toko di Pengaturan (di
