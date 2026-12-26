@@ -646,3 +646,47 @@ export function getPrintTransport(mode: PrintTransportMode): PrintTransportAdapt
 }
 
 export const sharedPrintManager = new PrintJobManager()
+
+export interface PrinterReadyInfo {
+  ready: boolean
+  label: string
+  detail: string
+}
+
+/** Ringkasan status kesiapan printer untuk ditampilkan di Beranda Owner, Karyawan, Profil, dan Dialog Cetak. */
+export function getPrinterReadyInfo(config: PrinterConfig = loadPrinterConfig()): PrinterReadyInfo {
+  if (config.transport === 'rawbt') {
+    return {
+      ready: true,
+      label: 'Printer is ready',
+      detail: config.printerName ? `${config.printerName} · RawBT` : 'RawBT Thermal (Android)',
+    }
+  }
+  if (config.transport === 'web-bluetooth') {
+    if (config.printerName) {
+      return {
+        ready: true,
+        label: 'Printer is ready',
+        detail: `${config.printerName} · Web Bluetooth`,
+      }
+    }
+    return {
+      ready: false,
+      label: 'Printer belum terhubung',
+      detail: 'Ketuk untuk pilih printer Bluetooth',
+    }
+  }
+  if (config.transport === 'native-bridge') {
+    const avail = getNativePrinterBridge() !== null
+    return {
+      ready: avail,
+      label: avail ? 'Printer is ready' : 'Printer bridge tidak aktif',
+      detail: avail ? (config.printerName ?? 'Native Bridge') : 'Ganti ke RawBT atau Browser',
+    }
+  }
+  return {
+    ready: true,
+    label: 'Printer is ready',
+    detail: 'Dialog Cetak Browser / PDF',
+  }
+}

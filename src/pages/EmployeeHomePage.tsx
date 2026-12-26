@@ -1,10 +1,11 @@
-import { ChevronRight, Plus, type LucideIcon } from 'lucide-react'
+import { ChevronRight, Plus, Printer, type LucideIcon } from 'lucide-react'
 import { concept } from '@/lib/icons'
 import { Link } from 'react-router'
-import { Card } from '@/components/ui'
+import { Card, StatusChip } from '@/components/ui'
 import { useStore } from '@/data/store'
 import { useAuth } from '@/lib/auth'
 import { formatRupiah } from '@/lib/format'
+import { getPrinterReadyInfo } from '@/lib/printer'
 import { dateKey, slotLabel, weekdayIndex } from '@/lib/shifts'
 
 const time = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' })
@@ -50,10 +51,17 @@ export function EmployeeHomePage() {
   const ready = orders.filter((o) => o.status === 'ready').length
   const toProcess = orders.filter((o) => o.status === 'received' || o.status === 'processing').length
   const myIncentive = incentives.filter((i) => i.employeeId === employeeId && i.status === 'earned').reduce((s, i) => s + i.amount, 0)
+  const printer = getPrinterReadyInfo()
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold sm:text-3xl">Halo, {session.name}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold sm:text-3xl">Halo, {session.name}</h1>
+        <Link to="/profile#printer" className="inline-flex items-center gap-1.5" title={printer.detail}>
+          <Printer className="size-4 text-muted" aria-hidden />
+          <StatusChip label={printer.label} tone={printer.ready ? 'lime' : 'peach'} />
+        </Link>
+      </div>
 
       <Card variant="dark">
         <div className="grid grid-cols-2 gap-3">

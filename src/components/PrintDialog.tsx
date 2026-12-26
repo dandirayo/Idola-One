@@ -5,6 +5,7 @@ import { LogoMark } from '@/components/LogoMark'
 import { renderDefaultLogoRaster } from '@/lib/escpos'
 import {
   assertLaundryPrintAccess,
+  getPrinterReadyInfo,
   getPrintTransport,
   jobStatusLabel,
   loadPrinterConfig,
@@ -109,6 +110,7 @@ export function PrintDialog({
   const safeIndex = selectedIndex < docs.length ? selectedIndex : 0
   const activeDoc = docs[safeIndex]
   const isThermalMode = config.transport !== 'browser' && Boolean(activeDoc?.buildEscPos)
+  const printerReady = getPrinterReadyInfo(config)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -181,8 +183,17 @@ export function PrintDialog({
           onClick={() => !busy && onClose()}
         />
         <div className="relative flex max-h-[92vh] w-full max-w-md flex-col rounded-t-[1.5rem] bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-card sm:rounded-[1.5rem] sm:pb-5">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-lg font-bold">{title}</h2>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="min-w-0 flex items-center gap-2">
+              <h2 className="truncate text-lg font-bold">{title}</h2>
+              <span
+                className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                  printerReady.ready ? 'bg-lime-soft text-success' : 'bg-peach text-danger'
+                }`}
+              >
+                {printerReady.label}
+              </span>
+            </div>
             <button
               type="button"
               disabled={busy}

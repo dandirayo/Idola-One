@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronRight, Plus, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, ChevronRight, Plus, Printer, type LucideIcon } from 'lucide-react'
 import { concept } from '@/lib/icons'
 import { useMemo, type ComponentType } from 'react'
 import { Link } from 'react-router'
@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/auth'
 import { computeKpis, orderProgress, weekOverWeekChange, weeklyOrderCounts } from '@/lib/dashboard'
 import { formatQty, formatRupiah } from '@/lib/format'
 import { orderStatusLabel, paymentStatus, paymentStatusLabel } from '@/lib/orders'
+import { getPrinterReadyInfo } from '@/lib/printer'
 import { requestStatusLabel, requestTypeLabel, type RequestStatus } from '@/lib/requests'
 
 const recentTones: Tone[] = ['peach', 'lime', 'lilac']
@@ -111,10 +112,18 @@ export function DashboardPage() {
     },
   ]
 
+  const printer = getPrinterReadyInfo()
+
   return (
     <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_21rem]">
       <div className="min-w-0 space-y-6">
-        <h1 className="text-2xl font-bold sm:text-3xl">Selamat datang kembali, {session?.name}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-2xl font-bold sm:text-3xl">Selamat datang kembali, {session?.name}</h1>
+          <Link to="/profile#printer" className="inline-flex items-center gap-1.5" title={printer.detail}>
+            <Printer className="size-4 text-muted" aria-hidden />
+            <StatusChip label={printer.label} tone={printer.ready ? 'lime' : 'peach'} />
+          </Link>
+        </div>
 
         <section aria-label="Aksi cepat operasional" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Link to="/orders/new" className="flex items-center gap-3 rounded-card bg-surface p-3.5 shadow-card card-hover">
