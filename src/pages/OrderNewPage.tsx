@@ -126,9 +126,9 @@ export function OrderNewPage() {
     if (!selected) return setError('Pilih layanan.')
     if (!Number.isFinite(value) || value <= 0) return setError('Isi berat atau jumlah lebih dari nol.')
     const decimal = isDecimalUnit(selected.unit)
-    const step = decimal ? 0.1 : 1
+    const step = decimal ? 0.01 : 1
     if (Math.abs(value / step - Math.round(value / step)) > 1e-9) {
-      return setError(decimal ? `Jumlah per 0,1 ${selected.unit}.` : 'Jumlah harus bilangan bulat.')
+      return setError(decimal ? `Jumlah maksimal 2 angka di belakang koma (per 0,01 ${selected.unit}).` : 'Jumlah harus bilangan bulat.')
     }
     const perUnit = selected.incentive ? Number(incentive) : 0
     const receiver = incentiveTo || employees[0]?.id || ''
@@ -184,9 +184,9 @@ export function OrderNewPage() {
       return setSvcError('Isi berat atau jumlah lebih dari nol.')
     }
     const decimal = isDecimalUnit(newSvcUnit)
-    const step = decimal ? 0.1 : 1
+    const step = decimal ? 0.01 : 1
     if (Math.abs(qtyValue / step - Math.round(qtyValue / step)) > 1e-9) {
-      return setSvcError(decimal ? `Jumlah per 0,1 ${newSvcUnit}.` : 'Jumlah harus bilangan bulat.')
+      return setSvcError(decimal ? `Jumlah maksimal 2 angka di belakang koma (per 0,01 ${newSvcUnit}).` : 'Jumlah harus bilangan bulat.')
     }
     try {
       const created = addService(newSvcName, newSvcUnit, price, newSvcCategory, undefined, {

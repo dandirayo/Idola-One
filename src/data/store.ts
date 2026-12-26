@@ -840,9 +840,9 @@ export function createOrder(input: NewOrderInput): Order {
   const items: OrderItem[] = input.items.map((it) => {
     if (!Number.isFinite(it.qty) || it.qty <= 0) throw new Error('Berat atau jumlah item harus lebih dari nol.')
     const decimal = isDecimalUnit(it.unit)
-    const step = decimal ? 0.1 : 1
+    const step = decimal ? 0.01 : 1
     if (Math.abs(it.qty / step - Math.round(it.qty / step)) > 1e-9) {
-      throw new Error(decimal ? `Jumlah per 0,1 ${it.unit}.` : 'Jumlah harus bilangan bulat.')
+      throw new Error(decimal ? `Jumlah maksimal 2 angka di belakang koma (per 0,01 ${it.unit}).` : 'Jumlah harus bilangan bulat.')
     }
     if (!Number.isInteger(it.price) || it.price < 0) throw new Error('Harga item tidak valid.')
     if (!it.incentive || it.incentive.perUnit === 0) {
@@ -2022,7 +2022,7 @@ export function updateOrderKiloLines(orderId: string, lines: { serviceId: string
     const service = state.services.find((x) => x.id === l.serviceId)
     if (!service || service.unit !== 'kg') throw new Error('Pilih layanan kiloan.')
     if (!Number.isFinite(l.qty) || l.qty <= 0) throw new Error('Berat harus lebih dari nol.')
-    if (Math.abs(l.qty * 10 - Math.round(l.qty * 10)) > 1e-9) throw new Error('Berat per 0,1 kg.')
+    if (Math.abs(l.qty * 100 - Math.round(l.qty * 100)) > 1e-9) throw new Error('Berat maksimal 2 angka di belakang koma (per 0,01 kg).')
     return { serviceId: service.id, name: service.name, unit: 'kg', qty: l.qty, price: service.price }
   })
   const items = [...kilo, ...order.items.filter((i) => i.unit !== 'kg')]

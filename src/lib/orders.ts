@@ -50,50 +50,49 @@ export const paymentMethodLabel: Record<PaymentMethod, string> = {
 /** Metode pembayaran aktif di seluruh UI aplikasi: hanya Tunai dan QRIS (tanpa Transfer). */
 export const ACTIVE_PAYMENT_METHODS: readonly PaymentMethod[] = ['cash', 'qris']
 
-/** Berat atau jumlah dalam sepersepuluh (0,1 kg atau 0,1 pcs) sebagai bilangan bulat. */
-const toTenths = (qty: number): number => Math.round(qty * 10)
+/** Berat atau jumlah dalam seperseratus (0,01 kg / m / m²) sebagai bilangan bulat. */
+const toHundredths = (qty: number): number => Math.round(qty * 100)
 
 /**
- * Jumlah semua baris dalam sepersepuluh Rupiah (bilangan bulat). Semua hitungan
+ * Jumlah semua baris dalam seperseratus Rupiah (bilangan bulat). Semua hitungan
  * uang memakai bilangan bulat agar tidak terkena galat desimal, misalnya
- * 34,2 x 12.500 pada desimal menghasilkan 427500.00000000006 dan membuat
- * pembulatan ke atas naik Rp1.000 secara keliru.
+ * 34,2 x 12.500 atau 5,99 x 7.000 tetap presisi tanpa pembulatan keliru.
  *
  * Bila total berat kiloan kurang dari 3 kg dan minimum tidak dilewati,
  * selisihnya ditagihkan pada baris kiloan pertama.
  */
-function sumInTenthRupiah(lines: LineInput[], skipMinKg: boolean): number {
-  const kgTenths = lines.filter((l) => l.unit === 'kg' && l.qty > 0).reduce((sum, l) => sum + toTenths(l.qty), 0)
-  const minTenths = MIN_KG * 10
-  const shortfall = !skipMinKg && kgTenths > 0 && kgTenths < minTenths ? minTenths - kgTenths : 0
+function sumInHundredthRupiah(lines: LineInput[], skipMinKg: boolean): number {
+  const kgHundredths = lines.filter((l) => l.unit === 'kg' && l.qty > 0).reduce((sum, l) => sum + toHundredths(l.qty), 0)
+  const minHundredths = MIN_KG * 100
+  const shortfall = !skipMinKg && kgHundredths > 0 && kgHundredths < minHundredths ? minHundredths - kgHundredths : 0
 
   let extraApplied = false
   let sum = 0
   for (const l of lines) {
     if (l.qty <= 0) continue
-    let tenths = toTenths(l.qty)
+    let hundredths = toHundredths(l.qty)
     if (l.unit === 'kg' && shortfall > 0 && !extraApplied) {
-      tenths += shortfall
+      hundredths += shortfall
       extraApplied = true
     }
-    sum += tenths * l.price
+    sum += hundredths * l.price
   }
   return sum
 }
 
 /** Nilai satu baris (jumlah x harga) dalam Rupiah utuh, bebas galat desimal. */
 export function lineAmount(qty: number, price: number): number {
-  return Math.round((toTenths(qty) * price) / 10)
+  return Math.round((toHundredths(qty) * price) / 100)
 }
 
 /** Subtotal semua baris dalam Rupiah utuh, sebelum pembulatan ke atas. */
 export function subtotal(lines: LineInput[], skipMinKg = false): number {
-  return Math.round(sumInTenthRupiah(lines, skipMinKg) / 10)
+  return Math.round(sumInHundredthRupiah(lines, skipMinKg) / 100)
 }
 
 /** Total akhir: dibulatkan ke atas ke kelipatan Rp1.000 (dihitung dari jumlah bilangan bulat). */
 export function orderTotal(lines: LineInput[], skipMinKg = false): number {
-  return Math.ceil(sumInTenthRupiah(lines, skipMinKg) / 10000) * 1000
+  return Math.ceil(sumInHundredthRupiah(lines, skipMinKg) / 100000) * 1000
 }
 
 export function paymentStatus(total: number, paid: number): PaymentStatus {
