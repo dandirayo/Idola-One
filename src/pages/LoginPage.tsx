@@ -76,7 +76,7 @@ export function LoginPage() {
                 className="field"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="owner"
+                placeholder="Masukkan username"
               />
             </div>
             <div>
@@ -91,7 +91,7 @@ export function LoginPage() {
                 className="field"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
+                placeholder="Masukkan password"
               />
             </div>
           </div>
