@@ -6,7 +6,7 @@ import { useStore } from '@/data/store'
 import { useAuth } from '@/lib/auth'
 import { periodLabel, periodRange, type Period } from '@/lib/finance'
 import { formatRupiah } from '@/lib/format'
-import { paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
+import { ACTIVE_PAYMENT_METHODS, paymentMethodLabel } from '@/lib/orders'
 import { summarizeSales } from '@/lib/pos'
 
 const periods: Period[] = ['today', 'yesterday', 'week', 'month']
@@ -109,7 +109,7 @@ export function PosHomePage() {
         <Card>
           <SectionTitle>Per metode</SectionTitle>
           <ul className="space-y-1.5 text-sm">
-            {(Object.keys(paymentMethodLabel) as PaymentMethod[]).map((m) => (
+            {ACTIVE_PAYMENT_METHODS.map((m) => (
               <li key={m} className="flex justify-between">
                 <span>{paymentMethodLabel[m]}</span>
                 <span className="font-semibold">{formatRupiah(summary.byMethod[m])}</span>

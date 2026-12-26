@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/auth'
 import { formatQty, formatRupiah } from '@/lib/format'
 import { sanitizeDecimalInput, sanitizeIntegerInput, sanitizeLettersOnlyInput, sanitizePhoneInput } from '@/lib/input-sanitize'
 import {
+  ACTIVE_PAYMENT_METHODS,
   isDecimalUnit,
   lineAmount,
   MIN_KG,
@@ -22,7 +23,7 @@ import {
 import { INCENTIVE_OPTIONS } from '@/lib/payroll'
 import { findSimilarServices } from '@/lib/search'
 
-type PayChoice = 'none' | 'half' | 'full'
+type PayChoice = 'none' | 'half' | 'custom' | 'full'
 
 const AUTO_PRINT_KEY = 'idola-one:auto-print'
 
@@ -64,6 +65,7 @@ export function OrderNewPage() {
   const [items, setItems] = useState<OrderItem[]>([])
   const [skipMinKg, setSkipMinKg] = useState(false)
   const [payChoice, setPayChoice] = useState<PayChoice>('none')
+  const [customDp, setCustomDp] = useState('')
   const [method, setMethod] = useState<PaymentMethod>('cash')
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -108,7 +110,15 @@ export function OrderNewPage() {
   const hasKg = items.some((i) => i.unit === 'kg')
   const kgTotal = items.filter((i) => i.unit === 'kg').reduce((sum, i) => sum + i.qty, 0)
   const minApplies = hasKg && kgTotal < MIN_KG && !skipMinKg
-  const payAmount = payChoice === 'full' ? estimate : payChoice === 'half' ? Math.ceil(estimate / 2 / 1000) * 1000 : 0
+  const customDpNum = Number(customDp.replace(/\./g, '').replace(',', '.')) || 0
+  const payAmount =
+    payChoice === 'full'
+      ? estimate
+      : payChoice === 'half'
+        ? Math.ceil(estimate / 2 / 1000) * 1000
+        : payChoice === 'custom'
+          ? Math.min(estimate, Math.max(0, Math.round(customDpNum)))
+          : 0
 
   function addItem() {
     setError(null)
@@ -608,11 +618,12 @@ export function OrderNewPage() {
 
             <fieldset className="mt-4">
               <legend className="mb-2 text-sm font-semibold">Pembayaran</legend>
-              <div className="seg w-full">
+              <div className="seg w-full flex-wrap">
                 {(
                   [
                     ['none', 'Belum'],
                     ['half', 'DP 50%'],
+                    ['custom', 'DP Nominal'],
                     ['full', 'Lunas'],
                   ] as const
                 ).map(([value, label]) => (
@@ -621,7 +632,7 @@ export function OrderNewPage() {
                     type="button"
                     aria-pressed={payChoice === value}
                     onClick={() => setPayChoice(value)}
-                    className="seg-item flex-1"
+                    className="seg-item flex-1 whitespace-nowrap"
                   >
                     {label}
                   </button>
@@ -629,6 +640,18 @@ export function OrderNewPage() {
               </div>
               {payChoice !== 'none' && (
                 <div className="mt-3 space-y-2">
+                  {payChoice === 'custom' && (
+                    <label className="block text-sm font-semibold">
+                      Nominal DP (Rp)
+                      <input
+                        inputMode="numeric"
+                        value={customDp}
+                        onChange={(e) => setCustomDp(sanitizeIntegerInput(e.target.value))}
+                        placeholder="Masukkan jumlah bayar"
+                        className={`${inputClass} mt-1`}
+                      />
+                    </label>
+                  )}
                   <p className="text-sm">
                     Dibayar sekarang: <strong>{formatRupiah(payAmount)}</strong>
                   </p>
@@ -639,7 +662,7 @@ export function OrderNewPage() {
                       onChange={(e) => setMethod(e.target.value as PaymentMethod)}
                       className={inputClass}
                     >
-                      {(Object.keys(paymentMethodLabel) as PaymentMethod[]).map((m) => (
+                      {ACTIVE_PAYMENT_METHODS.map((m) => (
                         <option key={m} value={m}>
                           {paymentMethodLabel[m]}
                         </option>

@@ -27,7 +27,7 @@ import {
   stockHealthLabel,
   type StockHealthStatus,
 } from '@/lib/inventory'
-import { paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
+import { ACTIVE_PAYMENT_METHODS, paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
 
 type Mode = 'buy' | 'use' | 'adjust'
 
@@ -476,7 +476,7 @@ export function InventoryPage() {
                     onChange={(e) => setMethod(e.target.value as PaymentMethod)}
                     className={`${inputClass} mt-1.5`}
                   >
-                    {(Object.keys(paymentMethodLabel) as PaymentMethod[]).map((m) => (
+                    {ACTIVE_PAYMENT_METHODS.map((m) => (
                       <option key={m} value={m}>
                         {paymentMethodLabel[m]}
                       </option>

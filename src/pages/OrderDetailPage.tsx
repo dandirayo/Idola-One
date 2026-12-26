@@ -17,6 +17,7 @@ import { useAuth } from '@/lib/auth'
 import { formatQty, formatRupiah } from '@/lib/format'
 import { sanitizeIntegerInput } from '@/lib/input-sanitize'
 import {
+  ACTIVE_PAYMENT_METHODS,
   lineAmount,
   nextStatuses,
   orderProgressMessage,
@@ -323,7 +324,7 @@ export function OrderDetailPage() {
                   }}
                   className={inputClass}
                 >
-                  {(Object.keys(paymentMethodLabel) as PaymentMethod[]).map((m) => (
+                  {ACTIVE_PAYMENT_METHODS.map((m) => (
                     <option key={m} value={m}>
                       {paymentMethodLabel[m]}
                     </option>
@@ -453,20 +454,15 @@ export function OrderDetailPage() {
                 {order.status === 'picked_up' && remaining > 0 && (
                   <div className="space-y-2">
                     <p className="text-xs font-semibold text-muted">Minta pelunasan lewat {waApp === 'business' ? 'WA Business' : 'WhatsApp'}</p>
-                    <div className="grid grid-cols-2 gap-2">
-                      {['Transfer', 'QRIS'].map((m) => (
-                        <a
-                          key={m}
-                          href={whatsappAppUrl(order.customerPhone, paymentRequestMessage(waOrder, m, formatRupiah), waApp)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="btn btn-accent"
-                        >
-                          <MessageCircle className="size-4" aria-hidden />
-                          {m}
-                        </a>
-                      ))}
-                    </div>
+                    <a
+                      href={whatsappAppUrl(order.customerPhone, paymentRequestMessage(waOrder, 'QRIS', formatRupiah), waApp)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn btn-accent w-full"
+                    >
+                      <MessageCircle className="size-4" aria-hidden />
+                      Minta Pelunasan QRIS
+                    </a>
                   </div>
                 )}
               </div>

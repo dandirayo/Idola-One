@@ -6,7 +6,7 @@ import { cancelIncentivePayment, cancelPayroll } from '@/data/admin'
 import { payIncentive, payWeeklySalary } from '@/data/payroll'
 import { useStore } from '@/data/store'
 import { formatQty, formatRupiah } from '@/lib/format'
-import { paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
+import { ACTIVE_PAYMENT_METHODS, paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
 import { computeWeeklyPayrollSummary, weekRangeLabel, weekStartKey } from '@/lib/payroll'
 
 type Tab = 'salary' | 'incentive'
@@ -47,7 +47,7 @@ export function PayrollPage() {
     <label className="text-sm font-semibold">
       <span className="sr-only">Metode bayar</span>
       <select value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)} className="field w-40">
-        {(Object.keys(paymentMethodLabel) as PaymentMethod[]).map((m) => (
+        {ACTIVE_PAYMENT_METHODS.map((m) => (
           <option key={m} value={m}>
             {paymentMethodLabel[m]}
           </option>

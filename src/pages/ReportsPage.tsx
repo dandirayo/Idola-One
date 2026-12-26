@@ -7,7 +7,7 @@ import { choiceLabel, choiceRange, inRange, initialPeriod } from '@/lib/finance'
 import { PeriodPicker } from '@/components/PeriodPicker'
 import { downloadCsv } from '@/lib/download'
 import { formatQty, formatRupiah } from '@/lib/format'
-import { orderStatusLabel, paymentMethodLabel, type OrderStatus, type PaymentMethod } from '@/lib/orders'
+import { ACTIVE_PAYMENT_METHODS, orderStatusLabel, paymentMethodLabel, type OrderStatus } from '@/lib/orders'
 import { cashCsv, cashReport, orderReport, ordersCsv } from '@/lib/reports'
 import type { CashEntry } from '@/lib/finance'
 
@@ -144,7 +144,7 @@ export function ReportsPage() {
             <Card>
               <SectionTitle>Per metode</SectionTitle>
               <ul className="space-y-2 text-sm">
-                {(Object.keys(paymentMethodLabel) as PaymentMethod[]).map((m) => (
+                {ACTIVE_PAYMENT_METHODS.map((m) => (
                   <li key={m} className="flex justify-between gap-3">
                     <span>{paymentMethodLabel[m]}</span>
                     <span>

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Card, inputClass, primaryButton, SectionTitle } from '@/components/ui'
 import { addManualCash } from '@/data/store'
 import { sanitizeIntegerInput } from '@/lib/input-sanitize'
-import { paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
+import { ACTIVE_PAYMENT_METHODS, paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
 
 /** Kas manual oleh owner di luar pembayaran dan pengeluaran, misalnya setoran modal. */
 export function ManualCashForm({ onDone }: { onDone: () => void }) {
@@ -51,7 +51,7 @@ export function ManualCashForm({ onDone }: { onDone: () => void }) {
         <label className="block text-sm font-semibold">
           Metode
           <select value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)} className={`${inputClass} mt-1.5`}>
-            {(Object.keys(paymentMethodLabel) as PaymentMethod[]).map((m) => (
+            {ACTIVE_PAYMENT_METHODS.map((m) => (
               <option key={m} value={m}>
                 {paymentMethodLabel[m]}
               </option>

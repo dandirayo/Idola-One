@@ -9,6 +9,7 @@ import {
   validateSlot,
   weekdayIndex,
   weekdayNames,
+  workDurationMinutes,
   type ShiftSlot,
 } from '@/lib/shifts'
 import { getState, makeAudit, makeNotification, shiftFor, uid, update, type AttendanceRecord } from './store'
@@ -224,12 +225,42 @@ export function checkOut(
   if (now.getTime() < new Date(rec.checkIn).getTime()) throw new Error('Jam pulang tidak boleh sebelum jam masuk.')
 
   const employee = getState().employees.find((e) => e.id === employeeId)
-  const next: AttendanceRecord = { ...rec, checkOut: now.toISOString(), photoOut: picture }
+  const workedMins = workDurationMinutes(rec.checkIn, now.toISOString())
+  const isAutoOvertime = workedMins !== null && workedMins > 8 * 60
+  const overtimeTag = 'Lembur otomatis (>8 jam, +Rp20.000)'
+  const nextNote = isAutoOvertime
+    ? rec.note.toLowerCase().includes('lembur')
+      ? rec.note
+      : rec.note
+        ? `${rec.note} · ${overtimeTag}`
+        : overtimeTag
+    : rec.note
+  const next: AttendanceRecord = { ...rec, checkOut: now.toISOString(), photoOut: picture, note: nextNote }
   update((s) => ({
     ...s,
     attendance: s.attendance.map((a) => (a.id === rec.id ? next : a)),
+    ...(isAutoOvertime
+      ? {
+          notifications: [
+            makeNotification({
+              title: `Lembur otomatis: ${employee?.name ?? employeeId}`,
+              body: `${employee?.name ?? employeeId} bekerja lebih dari 8 jam (${Math.floor((workedMins ?? 0) / 60)}j ${(workedMins ?? 0) % 60}m) pada ${rec.date}. Bonus lembur +Rp20.000 otomatis tercatat.`,
+              link: '/attendance',
+              audience: 'owner',
+            }),
+            ...s.notifications,
+          ],
+        }
+      : {}),
     audit: [
-      makeAudit('Absensi', rec.id, `${employee?.name ?? employeeId} · ${rec.date}`, 'Absen pulang', 'Sedang bekerja', 'Selesai'),
+      makeAudit(
+        'Absensi',
+        rec.id,
+        `${employee?.name ?? employeeId} · ${rec.date}`,
+        'Absen pulang',
+        'Sedang bekerja',
+        isAutoOvertime ? 'Selesai (Lembur otomatis >8 jam, +Rp20.000)' : 'Selesai',
+      ),
       ...s.audit,
     ],
   }))

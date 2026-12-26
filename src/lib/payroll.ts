@@ -76,8 +76,20 @@ export function computeWeeklyPayrollSummary(
     return d >= weekStart && d <= weekEnd
   })
 
-  const overtimeCount = approvedOvertimes.length
-  const overtimeBonus = approvedOvertimes.reduce((s, r) => s + (r.amount > 0 ? r.amount : OVERTIME_BONUS), 0)
+  const overtimeDates = new Set(approvedOvertimes.map((r) => extractRequestDate(r.detail, r.createdAt)))
+  const autoOvertimeCount = attendance.filter(
+    (a) =>
+      a.employeeId === employee.id &&
+      a.date >= weekStart &&
+      a.date <= weekEnd &&
+      a.note.toLowerCase().includes('lembur') &&
+      !overtimeDates.has(a.date),
+  ).length
+
+  const overtimeCount = approvedOvertimes.length + autoOvertimeCount
+  const overtimeBonus =
+    approvedOvertimes.reduce((s, r) => s + (r.amount > 0 ? r.amount : OVERTIME_BONUS), 0) +
+    autoOvertimeCount * OVERTIME_BONUS
 
   const dayOffWorkCount = attendance.filter(
     (a) =>

@@ -47,6 +47,9 @@ export const paymentMethodLabel: Record<PaymentMethod, string> = {
   qris: 'QRIS',
 }
 
+/** Metode pembayaran aktif di seluruh UI aplikasi: hanya Tunai dan QRIS (tanpa Transfer). */
+export const ACTIVE_PAYMENT_METHODS: readonly PaymentMethod[] = ['cash', 'qris']
+
 /** Berat atau jumlah dalam sepersepuluh (0,1 kg atau 0,1 pcs) sebagai bilangan bulat. */
 const toTenths = (qty: number): number => Math.round(qty * 10)
 

@@ -5,7 +5,7 @@ import { Card, Hint, inputClass, SectionTitle } from '@/components/ui'
 import { useStore } from '@/data/store'
 import { periodLabel, periodRange, type Period } from '@/lib/finance'
 import { formatRupiah } from '@/lib/format'
-import { paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
+import { ACTIVE_PAYMENT_METHODS, paymentMethodLabel } from '@/lib/orders'
 import {
   getPreferredWhatsappApp,
   paymentReport,
@@ -78,7 +78,7 @@ export function PaymentReportPage() {
           <Card>
             <SectionTitle>Per metode</SectionTitle>
             <ul className="space-y-2 text-sm">
-              {(Object.keys(paymentMethodLabel) as PaymentMethod[]).map((m) => (
+              {ACTIVE_PAYMENT_METHODS.map((m) => (
                 <li key={m} className="flex justify-between">
                   <span>{paymentMethodLabel[m]}</span>
                   <span className="font-semibold">{formatRupiah(report.byMethod[m])}</span>

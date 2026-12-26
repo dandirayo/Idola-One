@@ -5,7 +5,7 @@ import { createPosSale, posDayFor, setPosDay } from '@/data/pos'
 import { useStore } from '@/data/store'
 import { useAuth } from '@/lib/auth'
 import { formatRupiah } from '@/lib/format'
-import { paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
+import { ACTIVE_PAYMENT_METHODS, paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
 import { cartTotal } from '@/lib/pos'
 
 export function PosCashierPage() {
@@ -131,7 +131,7 @@ export function PosCashierPage() {
             <label className="mt-3 hidden text-sm font-semibold lg:block">
               Metode bayar
               <select value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)} className={`${inputClass} mt-1.5`}>
-                {(Object.keys(paymentMethodLabel) as PaymentMethod[]).map((m) => (
+                {ACTIVE_PAYMENT_METHODS.map((m) => (
                   <option key={m} value={m}>
                     {paymentMethodLabel[m]}
                   </option>
@@ -164,7 +164,7 @@ export function PosCashierPage() {
         <label className="shrink-0">
           <span className="sr-only">Metode bayar</span>
           <select value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)} className={`${inputClass} w-28`}>
-            {(Object.keys(paymentMethodLabel) as PaymentMethod[]).map((m) => (
+            {ACTIVE_PAYMENT_METHODS.map((m) => (
               <option key={m} value={m}>
                 {paymentMethodLabel[m]}
               </option>

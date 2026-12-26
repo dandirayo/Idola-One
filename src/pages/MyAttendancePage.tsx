@@ -1,4 +1,4 @@
-import { FilePlus2, LogIn, LogOut } from 'lucide-react'
+import { FilePlus2, LogIn, LogOut, MessageCircle } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { SelfieCapture } from '@/components/SelfieCapture'
@@ -7,6 +7,7 @@ import { activeAttendance, checkIn, checkOut } from '@/data/attendance'
 import { useStore } from '@/data/store'
 import { classifyAttendanceRecord, sessionStatusLabel } from '@/lib/attendance-summary'
 import { useAuth } from '@/lib/auth'
+import { getPreferredWhatsappApp, whatsappAppUrl } from '@/lib/reports'
 import { formatDuration, slotLabel, weekdayIndex, workDurationMinutes } from '@/lib/shifts'
 
 const time = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' })
@@ -15,11 +16,13 @@ const day = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', 
 export function MyAttendancePage() {
   const { session, businessId } = useAuth()
   const business = useStore((s) => s.businesses.find((b) => b.id === businessId))
+  const shop = useStore((s) => s.shop)
   const attendance = useStore((s) => s.attendance)
   const shifts = useStore((s) => s.shifts)
   const [mode, setMode] = useState<'in' | 'out' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
+  const [waLink, setWaLink] = useState<string | null>(null)
   const submittingRef = useRef(false)
 
   const employeeId = session?.employeeId
@@ -49,15 +52,46 @@ export function MyAttendancePage() {
     submittingRef.current = true
     setError(null)
     setDone(null)
+    setWaLink(null)
     const idemKey = `att-${mode}-${employeeId}-${Date.now()}`
+    const ownerPhone = shop.ownerPhone || '081220003075'
+    const waApp = getPreferredWhatsappApp()
     try {
       if (mode === 'in') {
         const rec = checkIn(employeeId!, photo, new Date(), { idempotencyKey: idemKey })
-        setDone(rec.lateMinutes > 0 ? `Absen masuk tercatat. Terlambat ${rec.lateMinutes} menit.` : 'Absen masuk tercatat. Tepat waktu.')
+        const statusText = rec.lateMinutes > 0 ? `Terlambat ${rec.lateMinutes} menit` : 'Tepat waktu'
+        const msg = [
+          `Absen Masuk · ${session!.name}`,
+          `Tanggal: ${rec.date}`,
+          `Jam masuk: ${time.format(new Date(rec.checkIn))}`,
+          `Status: ${statusText}`,
+          ...(rec.note ? [`Catatan: ${rec.note}`] : []),
+        ].join('\n')
+        const url = whatsappAppUrl(ownerPhone, msg, waApp)
+        setWaLink(url)
+        setDone(`Absen masuk tercatat (${statusText}). Membuka WhatsApp Owner...`)
+        window.open(url, '_blank', 'noopener,noreferrer')
       } else if (mode === 'out') {
         const out = checkOut(employeeId!, photo, new Date(), { idempotencyKey: idemKey })
-        const dur = formatDuration(workDurationMinutes(out.checkIn, out.checkOut))
-        setDone(`Absen pulang tercatat. Durasi kerja: ${dur}. Terima kasih.`)
+        const mins = workDurationMinutes(out.checkIn, out.checkOut)
+        const dur = formatDuration(mins)
+        const isOvertime = mins !== null && mins > 8 * 60
+        const msg = [
+          `Absen Pulang · ${session!.name}`,
+          `Tanggal: ${out.date}`,
+          `Jam: ${time.format(new Date(out.checkIn))} – ${time.format(new Date(out.checkOut!))}`,
+          `Durasi kerja: ${dur}`,
+          ...(isOvertime ? ['Status: Lembur otomatis (>8 jam, +Rp20.000)'] : []),
+          ...(out.note ? [`Catatan: ${out.note}`] : []),
+        ].join('\n')
+        const url = whatsappAppUrl(ownerPhone, msg, waApp)
+        setWaLink(url)
+        setDone(
+          isOvertime
+            ? `Absen pulang tercatat (${dur} · Lembur otomatis +Rp20.000). Membuka WhatsApp Owner...`
+            : `Absen pulang tercatat. Durasi kerja: ${dur}. Membuka WhatsApp Owner...`,
+        )
+        window.open(url, '_blank', 'noopener,noreferrer')
       }
       setMode(null)
     } catch (err) {
@@ -131,9 +165,15 @@ export function MyAttendancePage() {
         </div>
 
         {done && (
-          <p role="status" className="mt-4 rounded-2xl bg-lime-soft p-3 text-base font-semibold text-success">
-            {done}
-          </p>
+          <div role="status" className="mt-4 space-y-2 rounded-2xl bg-lime-soft p-3 text-base font-semibold text-success">
+            <p>{done}</p>
+            {waLink && (
+              <a href={waLink} target="_blank" rel="noreferrer" className="btn btn-primary btn-sm w-full sm:w-auto">
+                <MessageCircle className="size-4" aria-hidden />
+                Kirim Laporan Absen via WhatsApp
+              </a>
+            )}
+          </div>
         )}
         {error && (
           <p role="alert" className="mt-4 rounded-2xl bg-peach p-3 text-base font-semibold text-danger">
@@ -183,7 +223,7 @@ export function MyAttendancePage() {
         )}
       </section>
 
-      {mode && <SelfieCapture title={mode === 'in' ? 'Selfie absen masuk' : 'Selfie absen pulang'} onCapture={onCapture} onCancel={() => setMode(null)} />}
+      {mode && <SelfieCapture title={mode === 'in' ? 'Foto absen masuk' : 'Foto absen pulang'} onCapture={onCapture} onCancel={() => setMode(null)} />}
     </div>
   )
 }

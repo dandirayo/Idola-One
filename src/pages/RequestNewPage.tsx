@@ -44,8 +44,6 @@ export function RequestNewPage() {
     expenseKind: 'Dana operasional',
     startDate: today,
     endDate: today,
-    startTime: '17:00',
-    endTime: '20:00',
   })
   const set = (patch: Partial<RequestFields>) => setF((v) => ({ ...v, ...patch }))
   const structured = type === 'stock' || type === 'leave' || type === 'shift_swap' || type === 'overtime' || type === 'expense'
@@ -177,29 +175,17 @@ export function RequestNewPage() {
           )}
 
           {type === 'overtime' && (
-            <div className="grid gap-3 sm:grid-cols-3">
-              <p className="rounded-xl bg-lime-soft px-3 py-2 text-xs font-semibold text-success sm:col-span-3">
-                Bonus lembur: Rp20.000 · Owner otomatis menerima notifikasi pengajuan lembur.
+            <div className="grid gap-3">
+              <p className="rounded-xl bg-lime-soft px-3 py-2 text-xs font-semibold text-success">
+                Melewati 8–9 jam kerja otomatis dihitung lembur (Bonus +Rp20.000) &amp; Owner langsung menerima notifikasi. Tidak perlu isi jam.
               </p>
               <label className="block text-sm font-semibold">
                 Tanggal lembur
                 <input type="date" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} className={`${inputClass} mt-1.5`} />
               </label>
               <label className="block text-sm font-semibold">
-                Jam mulai
-                <TimeField value={f.startTime ?? ''} onChange={(v) => set({ startTime: v })} />
-              </label>
-              <label className="block text-sm font-semibold">
-                Jam selesai
-                <TimeField value={f.endTime ?? ''} onChange={(v) => set({ endTime: v })} />
-              </label>
-              <label className="flex items-center gap-2 text-sm font-semibold sm:col-span-3">
-                <input type="checkbox" checked={!!f.nextDay} onChange={(e) => set({ nextDay: e.target.checked })} />
-                Selesai pada hari berikutnya
-              </label>
-              <label className="block text-sm font-semibold sm:col-span-3">
-                Pekerjaan yang diselesaikan
-                <textarea value={f.purpose ?? ''} onChange={(e) => set({ purpose: e.target.value })} rows={2} className="field field-area mt-1.5" />
+                Keterangan pekerjaan (opsional)
+                <textarea value={f.purpose ?? ''} onChange={(e) => set({ purpose: e.target.value })} rows={2} placeholder="Contoh: Selesaikan setrika pesanan menumpuk" className="field field-area mt-1.5" />
               </label>
             </div>
           )}
@@ -213,12 +199,14 @@ export function RequestNewPage() {
                 <p className="text-xs font-semibold text-muted">Ketuk untuk pilih cepat</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {[
-                    { label: 'Gas LPG', purpose: 'Beli Gas LPG', kind: 'other' },
-                    { label: 'Plastik', purpose: 'Beli Plastik Kemasan', kind: 'plastic' },
-                    { label: 'Deterjen / Parfum', purpose: 'Beli Deterjen / Parfum', kind: 'other' },
+                    { label: 'LPG', purpose: 'Beli LPG', kind: 'other' },
+                    { label: 'Plastik', purpose: 'Beli Plastik', kind: 'plastic' },
+                    { label: 'Sabun/Detergen', purpose: 'Beli Sabun/Detergen', kind: 'other' },
+                    { label: 'Parfum', purpose: 'Beli Parfum', kind: 'other' },
                     { label: 'Freelance', purpose: 'Bayar Freelance', kind: 'freelance' },
-                    { label: 'Listrik / Air', purpose: 'Bayar Listrik / Air', kind: 'other' },
-                    { label: 'Bensin / Parkir', purpose: 'Bensin / Parkir Operasional', kind: 'other' },
+                    { label: 'Listrik', purpose: 'Bayar Listrik', kind: 'other' },
+                    { label: 'Air', purpose: 'Bayar Air', kind: 'other' },
+                    { label: 'Bensin', purpose: 'Beli Bensin', kind: 'other' },
                   ].map((preset) => (
                     <button
                       key={preset.label}

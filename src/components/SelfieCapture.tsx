@@ -58,6 +58,7 @@ function describeCameraError(err: unknown): string {
 export function SelfieCapture({ title, onCapture, onCancel }: { title: string; onCapture: (photo: string) => void; onCancel: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
+  const [facing, setFacing] = useState<'environment' | 'user'>('environment')
   const [live, setLive] = useState(false)
   const [ready, setReady] = useState(false)
   const [starting, setStarting] = useState(false)
@@ -105,7 +106,7 @@ export function SelfieCapture({ title, onCapture, onCancel }: { title: string; o
     }
   }, [live])
 
-  async function start() {
+  async function start(targetFacing: 'environment' | 'user' = facing) {
     setError(null)
     if (!window.isSecureContext) {
       setError('Akses kamera langsung wajib melalui HTTPS. Gunakan tombol "Kamera HP Bawaan" di bawah.')
@@ -115,18 +116,18 @@ export function SelfieCapture({ title, onCapture, onCancel }: { title: string; o
       setError('Browser ini tidak mendukung kamera langsung. Gunakan tombol "Kamera HP Bawaan" di bawah.')
       return
     }
+    stop()
     setStarting(true)
     setReady(false)
     try {
       let stream: MediaStream
       try {
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'user' }, width: { ideal: 640 }, height: { ideal: 480 } },
+          video: { facingMode: { ideal: targetFacing }, width: { ideal: 640 }, height: { ideal: 480 } },
           audio: false,
         })
       } catch (firstErr) {
         const errName = firstErr instanceof DOMException ? firstErr.name : ''
-        // Jika constraint kamera depan ditolak (Firefox/Android tertentu/tablet), fallback ke kamera apa saja
         if (errName === 'OverconstrainedError' || errName === 'NotFoundError' || errName === 'AbortError') {
           stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
         } else {
@@ -140,6 +141,12 @@ export function SelfieCapture({ title, onCapture, onCancel }: { title: string; o
     } finally {
       setStarting(false)
     }
+  }
+
+  function switchFacing(next: 'environment' | 'user') {
+    if (next === facing) return
+    setFacing(next)
+    if (live) void start(next)
   }
 
   function snap() {
@@ -225,6 +232,27 @@ export function SelfieCapture({ title, onCapture, onCancel }: { title: string; o
           </button>
         </div>
 
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="seg w-full" role="group" aria-label="Pilih kamera">
+            <button
+              type="button"
+              aria-pressed={facing === 'environment'}
+              onClick={() => switchFacing('environment')}
+              className="seg-item flex-1"
+            >
+              Kamera Belakang
+            </button>
+            <button
+              type="button"
+              aria-pressed={facing === 'user'}
+              onClick={() => switchFacing('user')}
+              className="seg-item flex-1"
+            >
+              Kamera Depan (Selfie)
+            </button>
+          </div>
+        </div>
+
         <div className="relative grid aspect-[4/3] place-items-center overflow-hidden rounded-2xl bg-canvas">
           {live ? (
             <>
@@ -235,7 +263,7 @@ export function SelfieCapture({ title, onCapture, onCancel }: { title: string; o
                 muted
                 onLoadedMetadata={() => setReady(true)}
                 onCanPlay={() => setReady(true)}
-                className="size-full -scale-x-100 object-cover"
+                className={`size-full object-cover ${facing === 'user' ? '-scale-x-100' : ''}`}
               />
               {!ready && (
                 <span className="absolute rounded-full bg-sidebar/80 px-3 py-1 text-xs font-semibold text-white">
@@ -248,8 +276,8 @@ export function SelfieCapture({ title, onCapture, onCancel }: { title: string; o
               <Camera className="size-10" aria-hidden />
               <span className="text-xs">
                 {supportsGetUserMedia
-                  ? 'Tekan "Buka kamera" atau gunakan "Kamera HP Bawaan".'
-                  : 'Gunakan tombol "Kamera HP Bawaan" di bawah untuk mengambil selfie.'}
+                  ? `Mode aktif: ${facing === 'environment' ? 'Kamera Belakang' : 'Kamera Depan (Selfie)'}. Tekan "Buka kamera" atau "Kamera HP Bawaan".`
+                  : 'Gunakan tombol "Kamera HP Bawaan" di bawah untuk mengambil foto absensi.'}
               </span>
             </div>
           )}
@@ -278,8 +306,8 @@ export function SelfieCapture({ title, onCapture, onCancel }: { title: string; o
 
           <label className="btn btn-accent w-full">
             <Smartphone className="size-4" aria-hidden />
-            Kamera HP Bawaan (Rekomendasi Android)
-            <input type="file" accept="image/*" capture="user" className="sr-only" onChange={handleFileInput} />
+            Kamera HP Bawaan ({facing === 'environment' ? 'Belakang' : 'Selfie'})
+            <input type="file" accept="image/*" capture={facing} className="sr-only" onChange={handleFileInput} />
           </label>
 
           <label className="btn btn-secondary w-full">

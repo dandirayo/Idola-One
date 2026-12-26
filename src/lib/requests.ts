@@ -99,10 +99,18 @@ export function buildRequestDetail(type: RequestType, f: RequestFields): string 
       main = `Tukar shift ${need(f.startDate, 'Tanggal tukar shift')}: ${need(f.fromShift, 'Shift asal')} ke ${need(f.toShift, 'Shift tujuan')}, pengganti ${need(f.colleague, 'Rekan pengganti')}`
       break
     case 'overtime': {
-      const a = need(f.startTime, 'Jam mulai')
-      const b = need(f.endTime, 'Jam selesai')
-      if (!f.nextDay && b <= a) throw new Error('Jam selesai harus setelah jam mulai, atau centang selesai hari berikutnya.')
-      main = `Lembur ${need(f.startDate, 'Tanggal lembur')} ${a}–${b}${f.nextDay ? ' (selesai hari berikutnya)' : ''} (Bonus +Rp20.000): ${need(f.purpose, 'Pekerjaan yang diselesaikan')}`
+      const startDate = need(f.startDate, 'Tanggal lembur')
+      const a = (f.startTime ?? '').trim()
+      const b = (f.endTime ?? '').trim()
+      const purpose = (f.purpose ?? '').trim() || 'Lembur (> 8 jam kerja)'
+      if (a || b) {
+        if (!a) throw new Error('Jam mulai wajib diisi.')
+        if (!b) throw new Error('Jam selesai wajib diisi.')
+        if (!f.nextDay && b <= a) throw new Error('Jam selesai harus setelah jam mulai, atau centang selesai hari berikutnya.')
+        main = `Lembur ${startDate} ${a}–${b}${f.nextDay ? ' (selesai hari berikutnya)' : ''} (Bonus +Rp20.000): ${purpose}`
+      } else {
+        main = `Lembur ${startDate} (Bonus +Rp20.000): ${purpose}`
+      }
       break
     }
     case 'expense': {

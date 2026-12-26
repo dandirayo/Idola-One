@@ -7,7 +7,7 @@ import { useStore } from '@/data/store'
 import type { CashEntry } from '@/lib/finance'
 import { formatRupiah } from '@/lib/format'
 import { sanitizeIntegerInput } from '@/lib/input-sanitize'
-import { paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
+import { ACTIVE_PAYMENT_METHODS, paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
 
 function EditDialog({ entry, expenseId, onClose }: { entry: CashEntry; expenseId?: string; onClose: () => void }) {
   const [description, setDescription] = useState(entry.description)
@@ -57,7 +57,7 @@ function EditDialog({ entry, expenseId, onClose }: { entry: CashEntry; expenseId
         <label className="block text-sm font-semibold">
           Metode
           <select value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)} className="field mt-1.5">
-            {(Object.keys(paymentMethodLabel) as PaymentMethod[]).map((m) => (
+            {ACTIVE_PAYMENT_METHODS.map((m) => (
               <option key={m} value={m}>
                 {paymentMethodLabel[m]}
               </option>

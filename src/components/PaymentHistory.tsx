@@ -7,7 +7,7 @@ import { correctPayment, useStore, type Order, type Payment } from '@/data/store
 import { useAuth } from '@/lib/auth'
 import { formatRupiah } from '@/lib/format'
 import { sanitizeIntegerInput } from '@/lib/input-sanitize'
-import { paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
+import { ACTIVE_PAYMENT_METHODS, paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
 
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -112,7 +112,7 @@ export function PaymentHistory({ order }: { order: Order }) {
                       onChange={(e) => setMethod(e.target.value as PaymentMethod)}
                       className={`${inputClass} mt-1 bg-surface`}
                     >
-                      {(Object.keys(paymentMethodLabel) as PaymentMethod[]).map((m) => (
+                      {ACTIVE_PAYMENT_METHODS.map((m) => (
                         <option key={m} value={m}>
                           {paymentMethodLabel[m]}
                         </option>

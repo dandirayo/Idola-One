@@ -18,7 +18,7 @@ import { useStore, type Project } from '@/data/store'
 import { useAuth } from '@/lib/auth'
 import { formatQty, formatRupiah } from '@/lib/format'
 import { sanitizeDecimalInput, sanitizeIntegerInput } from '@/lib/input-sanitize'
-import { paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
+import { ACTIVE_PAYMENT_METHODS, paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
 import { progressPercent, type RateType } from '@/lib/projects'
 
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
@@ -32,7 +32,7 @@ function ProjectDetail({ project }: { project: Project }) {
   const [kg, setKg] = useState('')
   const [batchSacks, setBatchSacks] = useState('')
   const [amount, setAmount] = useState('')
-  const [method, setMethod] = useState<PaymentMethod>('transfer')
+  const [method, setMethod] = useState<PaymentMethod>('cash')
 
   const [editRate, setEditRate] = useState(String(project.rate))
   const [editSacks, setEditSacks] = useState(String(project.sacks ?? ''))
@@ -239,7 +239,7 @@ function ProjectDetail({ project }: { project: Project }) {
               <label className="block text-xs font-semibold">
                 Metode
                 <select value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)} className={`${inputClass} mt-1 bg-surface`}>
-                  {(Object.keys(paymentMethodLabel) as PaymentMethod[]).map((m) => (
+                  {ACTIVE_PAYMENT_METHODS.map((m) => (
                     <option key={m} value={m}>
                       {paymentMethodLabel[m]}
                     </option>
@@ -535,7 +535,7 @@ export function ProjectsPage() {
       {formOpen && (
         <Card>
           <SectionTitle>Proyek baru</SectionTitle>
-          <form onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <form onSubmit={submit} noValidate className="grid gap-3.5 sm:grid-cols-2">
             <label className="block text-sm font-semibold">
               Pelanggan
               <select value={customerId} onChange={(e) => setCustomerId(e.target.value)} className={`${inputClass} mt-1.5`}>
@@ -547,7 +547,7 @@ export function ProjectsPage() {
                 ))}
               </select>
             </label>
-            <label className="block text-sm font-semibold lg:col-span-2">
+            <label className="block text-sm font-semibold">
               Nama proyek
               <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Contoh: Thrifting Aldi CS" className={`${inputClass} mt-1.5`} />
             </label>
@@ -579,16 +579,16 @@ export function ProjectsPage() {
               <input inputMode="numeric" value={deliveryDeduction} onChange={(e) => setDeliveryDeduction(sanitizeIntegerInput(e.target.value))} placeholder="150000" className={`${inputClass} mt-1.5`} />
             </label>
             {rateType === 'pcs' && (
-              <label className="block text-sm font-semibold">
+              <label className="block text-sm font-semibold sm:col-span-2">
                 Target (pcs)
                 <input inputMode="numeric" value={target} onChange={(e) => setTarget(sanitizeIntegerInput(e.target.value))} className={`${inputClass} mt-1.5`} />
               </label>
             )}
-            <label className="block text-sm font-semibold sm:col-span-2 lg:col-span-3">
+            <label className="block text-sm font-semibold sm:col-span-2">
               Catatan
-              <input value={note} onChange={(e) => setNote(e.target.value)} className={`${inputClass} mt-1.5`} />
+              <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Catatan tambahan (opsional)" className={`${inputClass} mt-1.5`} />
             </label>
-            <div className="sm:col-span-2 lg:col-span-3">
+            <div className="sm:col-span-2">
               <button type="submit" className={primaryButton}>
                 Simpan proyek
               </button>

@@ -6,7 +6,7 @@ import { DeleteButton } from '@/components/ConfirmDialog'
 import { cancelRequestPayment, deleteRequest } from '@/data/admin'
 import { completeRequest, decideRequest, payRequest, useStore, type EmployeeRequest } from '@/data/store'
 import { formatRupiah } from '@/lib/format'
-import { paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
+import { ACTIVE_PAYMENT_METHODS, paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
 import {
   availableActions,
   isMoneyRequest,
@@ -173,7 +173,7 @@ function RequestCard({ request: r }: { request: EmployeeRequest }) {
                 onChange={(e) => setMethod(e.target.value as PaymentMethod)}
                 className={`${inputClass} mt-1.5`}
               >
-                {(Object.keys(paymentMethodLabel) as PaymentMethod[]).map((m) => (
+                {ACTIVE_PAYMENT_METHODS.map((m) => (
                   <option key={m} value={m}>
                     {paymentMethodLabel[m]}
                   </option>

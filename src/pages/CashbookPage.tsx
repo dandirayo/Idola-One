@@ -10,18 +10,20 @@ import { balance, choiceLabel, choiceRange, inRangeOrAll, initialPeriod, type Ca
 import { PeriodPicker } from '@/components/PeriodPicker'
 import { formatRupiah } from '@/lib/format'
 import { sanitizeDecimalInput, sanitizeIntegerInput } from '@/lib/input-sanitize'
-import { paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
+import { ACTIVE_PAYMENT_METHODS, paymentMethodLabel, type PaymentMethod } from '@/lib/orders'
 
 const dateTime = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const INITIAL_ROWS = 10
 
 const QUICK_EXPENSES = [
-  { label: 'Gas LPG', description: 'Beli Gas LPG', category: 'Gas & Listrik' },
-  { label: 'Plastik', description: 'Beli Plastik Kemasan', category: 'Kemasan' },
-  { label: 'Deterjen / Parfum', description: 'Beli Deterjen / Parfum', category: 'Bahan Cuci' },
+  { label: 'LPG', description: 'Beli LPG', category: 'LPG' },
+  { label: 'Plastik', description: 'Beli Plastik', category: 'Plastik' },
+  { label: 'Sabun/Detergen', description: 'Beli Sabun/Detergen', category: 'Bahan Cuci' },
+  { label: 'Parfum', description: 'Beli Parfum', category: 'Bahan Cuci' },
   { label: 'Freelance', description: 'Bayar Freelance', category: 'Freelance' },
-  { label: 'Listrik / Air', description: 'Bayar Listrik / Air', category: 'Gas & Listrik' },
-  { label: 'Bensin / Parkir', description: 'Bensin / Parkir Operasional', category: 'Operasional' },
+  { label: 'Listrik', description: 'Bayar Listrik', category: 'Listrik' },
+  { label: 'Air', description: 'Bayar Air', category: 'Air' },
+  { label: 'Bensin', description: 'Beli Bensin', category: 'Bensin' },
 ] as const
 
 export function CashbookPage() {
@@ -174,7 +176,7 @@ export function CashbookPage() {
                 onChange={(e) => setMethod(e.target.value as PaymentMethod)}
                 className={`${inputClass} mt-1.5`}
               >
-                {(Object.keys(paymentMethodLabel) as PaymentMethod[]).map((m) => (
+                {ACTIVE_PAYMENT_METHODS.map((m) => (
                   <option key={m} value={m}>
                     {paymentMethodLabel[m]}
                   </option>
@@ -219,8 +221,8 @@ export function CashbookPage() {
 
       <Card>
         <SectionTitle>Rincian per metode · {periodText}</SectionTitle>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {(Object.keys(paymentMethodLabel) as PaymentMethod[]).map((m) => (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {ACTIVE_PAYMENT_METHODS.map((m) => (
             <div key={m} className="rounded-2xl bg-canvas p-3 text-sm">
               <p className="font-semibold">{paymentMethodLabel[m]}</p>
               <p className="text-success">Masuk {formatRupiah(summary.byMethod[m].in)}</p>
