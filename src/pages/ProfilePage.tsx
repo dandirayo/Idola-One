@@ -99,7 +99,8 @@ export function ProfilePage() {
       <h1 className="text-2xl font-bold sm:text-3xl">Profil &amp; Printer</h1>
       <Hint>Atur profil akun dan koneksi printer thermal Bluetooth untuk perangkat ini.</Hint>
 
-      <Card id="printer" className="max-w-xl space-y-4">
+      <section id="printer" className="max-w-xl">
+      <Card className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Printer className="size-5" aria-hidden />
@@ -162,6 +163,7 @@ export function ProfilePage() {
           </ol>
         </div>
       </Card>
+      </section>
 
       <Card className="max-w-xl">
         <div className="mb-4 flex items-center gap-3">
