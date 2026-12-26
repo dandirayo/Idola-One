@@ -86,8 +86,8 @@ export function PaymentReportPage() {
               ))}
             </ul>
             <p className="mt-3 rounded-xl bg-canvas p-3 text-xs">
-              <strong>Hybrid: {report.hybrid} nota.</strong> Nota yang dibayar Tunai dan Transfer. Nilainya sudah
-              termasuk di Tunai dan Transfer di atas, jadi tidak dijumlahkan lagi.
+              <strong>Hybrid: {report.hybrid} nota.</strong> Nota yang dibayar gabungan beberapa metode (misal Tunai &amp; QRIS). Nilainya sudah
+              termasuk di rincian di atas, jadi tidak dijumlahkan lagi.
             </p>
           </Card>
         </div>
